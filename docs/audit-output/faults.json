@@ -1,0 +1,158 @@
+[
+ {
+  "seed": 39,
+  "profile": "ideal",
+  "cases": [
+   {
+    "what": "lambda_g entered as the spacing (no x2)",
+    "want": "lambda-g-half",
+    "got": [
+     "lambda-g-half",
+     "lambda-g-shorter-than-lambda0"
+    ],
+    "grade": "FAIL",
+    "ok": true
+   },
+   {
+    "what": "lambda_g doubled twice",
+    "want": "lambda-g-double",
+    "got": [
+     "lambda-g-double"
+    ],
+    "grade": "FAIL",
+    "ok": true
+   },
+   {
+    "what": "fc entered as c / lambda_g",
+    "want": "fc-is-guide-frequency",
+    "got": [
+     "fc-is-guide-frequency",
+     "arithmetic"
+    ],
+    "grade": "FAIL",
+    "ok": true
+   },
+   {
+    "what": "fc entered as the operating frequency",
+    "want": "fc-is-f",
+    "got": [
+     "fc-is-f",
+     "arithmetic"
+    ],
+    "grade": "FAIL",
+    "ok": true
+   },
+   {
+    "what": "lambda_g typed in m, not mm",
+    "want": "units",
+    "got": [
+     "lambda-g-shorter-than-lambda0",
+     "units"
+    ],
+    "grade": "FAIL",
+    "ok": true
+   },
+   {
+    "what": "f typed in MHz, not GHz",
+    "want": "units",
+    "got": [
+     "units",
+     "arithmetic",
+     "frequency"
+    ],
+    "grade": "FAIL",
+    "ok": true
+   },
+   {
+    "what": "fc does not follow from own f and lambda_g",
+    "want": "arithmetic",
+    "got": [
+     "arithmetic"
+    ],
+    "grade": "PASS",
+    "ok": true
+   },
+   {
+    "what": "lambda_g shorter than free space",
+    "want": "lambda-g-shorter-than-lambda0",
+    "got": [
+     "lambda-g-shorter-than-lambda0"
+    ],
+    "grade": "FAIL",
+    "ok": true
+   },
+   {
+    "what": "frequency read 3 % wrong",
+    "want": "frequency",
+    "got": [
+     "frequency"
+    ],
+    "grade": "FAIL",
+    "ok": true
+   },
+   {
+    "what": "CORRECT answer",
+    "want": null,
+    "got": [],
+    "grade": "GOLD",
+    "ok": true
+   }
+  ],
+  "log": {
+   "repeller": -207,
+   "antinode_mm": 33,
+   "plunger_mm": 9.5,
+   "atten_dB": 7.5,
+   "level_mV": 67.7,
+   "drum_mm": 10.469999999999862,
+   "dip_dB": 2.18,
+   "nulls_mm": [
+    44.12,
+    66.38
+   ]
+  },
+  "fGHz": 9.3967,
+  "spacing": 22.259999999999998,
+  "lg": 44.519999999999996,
+  "fc": 6.5538381589225,
+  "grade": "GOLD - within 3-sigma of truth",
+  "checks": [
+   [
+    "frequency",
+    "9.3967 GHz",
+    "9.3970 GHz",
+    "-0.00%",
+    "±0.50%",
+    "gold"
+   ],
+   [
+    "lambdaG",
+    "44.520 mm",
+    "44.538 mm",
+    "-0.04%",
+    "±1.50%",
+    "gold"
+   ],
+   [
+    "fc",
+    "6.5538 GHz",
+    "6.5571 GHz",
+    "-0.05%",
+    "±2.00%",
+    "gold"
+   ],
+   [
+    "arithmetic",
+    "6.5538 GHz",
+    "6.5538 GHz",
+    "0.00%",
+    "±0.50%",
+    "gold"
+   ]
+  ],
+  "hints": [],
+  "stage": "CALCULATED_AND_VERIFIED",
+  "nObs": 3,
+  "errors": []
+ }
+]

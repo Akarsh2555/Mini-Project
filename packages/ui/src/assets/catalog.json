@@ -1,0 +1,79 @@
+{
+  "klystron": {
+    "px": [
+      165,
+      89
+    ],
+    "aspect": 0.53939,
+    "units": 118,
+    "screen": null
+  },
+  "isolator": {
+    "px": [
+      151,
+      183
+    ],
+    "aspect": 1.21192,
+    "units": 84,
+    "screen": null
+  },
+  "wavemeter": {
+    "px": [
+      97,
+      180
+    ],
+    "aspect": 1.85567,
+    "units": 54,
+    "screen": null
+  },
+  "attenuator": {
+    "px": [
+      140,
+      168
+    ],
+    "aspect": 1.2,
+    "units": 78,
+    "screen": null
+  },
+  "slotted": {
+    "px": [
+      331,
+      175
+    ],
+    "aspect": 0.5287,
+    "units": 184,
+    "screen": null
+  },
+  "detector": {
+    "px": [
+      234,
+      58
+    ],
+    "aspect": 0.24786,
+    "units": 130,
+    "screen": null
+  },
+  "matched": {
+    "px": [
+      101,
+      258
+    ],
+    "aspect": 2.55446,
+    "units": 56,
+    "screen": null
+  },
+  "cro": {
+    "px": [
+      324,
+      172
+    ],
+    "aspect": 0.53086,
+    "units": 180,
+    "screen": [
+      0.07785234899328859,
+      0.12878787878787878,
+      0.43221476510067114,
+      0.6565656565656566
+    ]
+  }
+}

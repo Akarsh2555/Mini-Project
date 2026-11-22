@@ -1,0 +1,139 @@
+{
+  "runs": 300,
+  "generatedBy": "tools/montecarlo.ts",
+  "results": [
+    {
+      "id": "MC-01",
+      "label": "Ideal, equal-level, same side",
+      "used": 300,
+      "skipped": 0,
+      "lambdaG": {
+        "mean": 0.000028677943917217636,
+        "sd": 0.0001802319132200468
+      },
+      "fc": {
+        "mean": -0.00015917965053543112,
+        "sd": 0.003493520916430053
+      },
+      "freq": {
+        "mean": -0.00009586430924114555,
+        "sd": 0.0017581797972550236
+      },
+      "passRate": 100,
+      "goldRate": 100,
+      "hints": {}
+    },
+    {
+      "id": "MC-02",
+      "label": "Lowest reading (argmin), same side, 2 nulls",
+      "used": 300,
+      "skipped": 0,
+      "lambdaG": {
+        "mean": -0.038539309538006515,
+        "sd": 1.0704387789780827
+      },
+      "fc": {
+        "mean": -0.04381156211663302,
+        "sd": 1.1291612002095919
+      },
+      "freq": {
+        "mean": 0.0007337691472361564,
+        "sd": 0.0587516677671592
+      },
+      "passRate": 85,
+      "goldRate": 55,
+      "hints": {
+        "minimum-misplaced": 24,
+        "fc-is-guide-frequency": 4
+      }
+    },
+    {
+      "id": "MC-03",
+      "label": "Equal-level, same side, 2 nulls (recommended)",
+      "used": 300,
+      "skipped": 0,
+      "lambdaG": {
+        "mean": -0.008521378664025692,
+        "sd": 0.17529139427656396
+      },
+      "fc": {
+        "mean": -0.005562998668327805,
+        "sd": 0.21279935655550453
+      },
+      "freq": {
+        "mean": 0.001527973466203566,
+        "sd": 0.05888024949201236
+      },
+      "passRate": 100,
+      "goldRate": 100,
+      "hints": {}
+    },
+    {
+      "id": "MC-04",
+      "label": "Equal-level, alternating sides, 2 nulls",
+      "used": 300,
+      "skipped": 0,
+      "lambdaG": {
+        "mean": -0.19306924993959237,
+        "sd": 0.17235722845417295
+      },
+      "fc": {
+        "mean": -0.19450830151987952,
+        "sd": 0.20354205166856953
+      },
+      "freq": {
+        "mean": 0.001527973466203566,
+        "sd": 0.05888024949201236
+      },
+      "passRate": 100,
+      "goldRate": 99.66666666666667,
+      "hints": {
+        "backlash-approach": 300
+      }
+    },
+    {
+      "id": "MC-05",
+      "label": "Equal-level, same side, 3 nulls",
+      "used": 300,
+      "skipped": 0,
+      "lambdaG": {
+        "mean": -0.009825762498260874,
+        "sd": 0.09075481821381334
+      },
+      "fc": {
+        "mean": -0.005528956085069277,
+        "sd": 0.14894150622224664
+      },
+      "freq": {
+        "mean": 0.0015245843200247596,
+        "sd": 0.058500221822947396
+      },
+      "passRate": 100,
+      "goldRate": 100,
+      "hints": {}
+    },
+    {
+      "id": "MC-06",
+      "label": "Alternating sides, backlash 0",
+      "used": 300,
+      "skipped": 0,
+      "lambdaG": {
+        "mean": -0.015040387413270212,
+        "sd": 0.17398359561743057
+      },
+      "fc": {
+        "mean": -0.011736086789505776,
+        "sd": 0.20814680767813112
+      },
+      "freq": {
+        "mean": 0.001779884674005064,
+        "sd": 0.05842540556852926
+      },
+      "passRate": 100,
+      "goldRate": 100,
+      "hints": {
+        "backlash-approach": 300
+      }
+    }
+  ]
+}

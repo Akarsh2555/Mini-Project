@@ -1,0 +1,170 @@
+# Slotted-Line Bench Virtual Lab
+
+A research-backed, fully functional virtual microwave bench. The student assembles an X-band
+slotted-line setup, brings a reflex klystron into oscillation, measures the operating frequency
+with a cavity wavemeter, locates successive voltage minima on the slotted line, and determines
+the **guide wavelength λ_g** and the **cutoff frequency f_c** of a WR-90 rectangular waveguide.
+
+Every number the student sees is computed from closed-form physics. There is no lookup table,
+no dead control, no pre-baked report, and no network dependency: the lab ships as **one
+self-contained HTML file** that runs from `file://`.
+
+---
+
+## Quick start
+
+```bash
+npm install
+npm run dev            # live dev server at http://localhost:5173
+npm run build          # -> dist/simulation/index.html (one offline file)
+```
+
+Then open `dist/simulation/index.html` in any browser — no server required.
+
+To run the whole verification pipeline:
+
+```bash
+npm run ci             # typecheck + unit tests + Monte Carlo + build + offline check
+```
+
+| Command | What it runs |
+|---|---|
+| `npm run typecheck` | `tsc` strict, no emit |
+| `npm test` | Vitest: CORE-01…24 and ENG-01…32 |
+| `npm run mc` | MC-01…06, 300 virtual students per scenario; fails if the recommended procedure passes < 99 % |
+| `npm run build` | Vite single-file bundle |
+| `node tools/bundlecheck.mjs` | PKG-01…03: no external URL, no `<script src>`, ≤ 400 kB, no `localStorage` |
+| `node tools/filecheck.mjs` | PKG-04: opens from `file://` with all network blocked |
+| `node tools/uicheck.mjs` | UI-01…14: keyboard control, CRO, faults, accessibility, three viewports |
+| `npm run publish:vl -- <template-dir>` | Guarded copy into a `ph3-exp-template` checkout |
+
+**Requirements:** Node 20 or newer (Node 23 was used here). Chromium for the browser checks:
+`npx playwright install chromium`. No environment variables, no API keys, no backend, no paid
+services — the lab is entirely client-side and offline.
+
+---
+
+## How the student uses it
+
+The UX follows the original IITR Virtual Labs experiments: a bare **test bench** with a **menu of
+equipment** at its side.
+
+1. Put the parts on the bench one by one (click a menu entry, or drag it onto the table).
+2. Wire them: click a part's orange **output** port, then the next part's green **input** port.
+3. Click each red joint to **bolt** its flange. "Check connections" explains what is wrong.
+4. Power the klystron, find the mode, tune the frequency meter, locate the minima, calculate, submit.
+
+"Quick assemble (demo)" builds the reference bench in one click.
+
+**Equipment images** come from the IIT Roorkee Virtual Labs repository (`exp-reflex-klystron-iitr`);
+see `packages/ui/assets-src/SOURCES.md` for the file-by-file mapping, what is drawn rather than
+copied, and a licence note (the repository has no LICENSE file - credit IIT Roorkee / Virtual Labs
+and check before redistributing).
+
+## Architecture
+
+Three packages with strictly one-way dependencies, plus a data-only experiment folder.
+
+```
+packages/core     pure physics          imports nothing from this repo
+      │
+      ▼
+packages/engine   session, noise,       imports core only
+                  topology, FSM,
+                  grader, report
+      │
+      ▼
+packages/ui       SVG bench, knobs,     imports engine and core
+                  CRO, panels              the only place with DOM
+
+experiments/cutoff-frequency/config.json    components, controls, bounds,
+                                            model parameters + provenance,
+                                            noise profiles, tolerances, tasks
+tools/            publish, virtual student, Monte Carlo, browser checks
+```
+
+### Data flow
+
+```
+knob move ──▶ Session.do(event)           append-only event log
+                   │
+                   ▼
+            solveBench(controls, models, environment)        pure, noise-free
+                   │
+                   ▼
+            MeasurementChannel.readMeter(trueV, eventId)     seeded imperfection
+                   │
+                   ▼
+            UI renders · observation table · verify() · report
+```
+
+A control change is an **event in the log, not a mutation**. Because the core is a pure
+function and the channel is a pure function of `(seed, channel, eventId)`, the log alone
+reproduces everything the student saw — which is how an instructor regrades or audits a
+submission.
+
+### Key design decisions
+
+| Decision | Why |
+|---|---|
+| Closed-form models only | The legacy IITR experiment's "simulation" was a piecewise lookup on knob angle (research report §7.2). A continuity test fails if a step is ever reintroduced. |
+| Beam voltage drives the transit-time law | The legacy beam knob had no effect at all (research §7.3, user bug #19555). Here V₀ moves the mode centre, the power and the frequency. |
+| Counter-based noise, drift as a function of time | Grading must be replayable. No `Math.random`, no `Date.now` anywhere in core or engine. |
+| Stages derived, never latched | A student can unbolt a flange after reaching a stage; progress must fall back. |
+| Two tolerance bands | A fixed percentage ignores error propagation: at 9.4 GHz, δf_c/f_c ≈ 2.06·δf/f + 1.06·δλ_g/λ_g. The pass band is the specification's; the gold band is 3× the GUM-propagated uncertainty. |
+| One inlined IIFE bundle | ES-module bundles cannot load from `file://`, and offline autonomy is a stated requirement. |
+
+---
+
+## Research integration
+
+The implementation follows the research report's chosen methodology — **approach D, hybrid:
+analytic model + realistic instrument behaviour + visualisation** (report §9.1) — rather than a
+full-wave numerical solve, which the report rejects as unjustified for quantities that all have
+closed forms.
+
+| Research finding | Where it lives in the code |
+|---|---|
+| WR-90 dispersion, λ_g, f_c (report §9.2; Pozar ch. 3) | `packages/core/src/waveguide.ts` |
+| Standing wave \|V(d)\| = \|1 + Γe^{−j2βd}\| (report §9.2) | `packages/core/src/slottedline.ts` |
+| Detector law V = KP/√(1+P/P_c) (report §9.3) | `packages/core/src/detector.ts` |
+| MeasurementChannel wrapper, Ideal/Realistic switch (report §10) | `packages/engine/src/channel.ts` |
+| Seeded reproducibility from a student ID (report §10) | `packages/core/src/prng.ts`, `Session` |
+| Tolerance band instead of exact match (report §7.3, §10) | `packages/engine/src/verify.ts` |
+| TypeScript + Vite + Vitest, bundle locally, no CDN (report §12) | the build setup |
+
+**Honesty about provenance.** Two numbers are anchored to published or procedural sources: the
+WR-90 golden values (Pozar) and the klystron mode anchor (the IITR reflex-klystron procedure —
+peak at −205 V with V₀ = 300 V, window 197–215 V). **Everything else is a placeholder**, and
+every model block in `config.json` carries a `provenance` string saying so; the JSON schema
+rejects a model block without one. No claim is made that the noise magnitudes match a
+particular physical bench. All data in the lab is simulated and is labelled as such in the UI.
+
+---
+
+## Documentation
+
+| File | Contents |
+|---|---|
+| `AGENT.md` | The project's non-negotiable rules (also as `CLAUDE.md` / `AGENTS.md`) |
+| `docs/TRACEABILITY.md` | Research evidence → requirement → component → test case → verification result |
+| `docs/CONFLICTS-AND-ASSUMPTIONS.md` | Every contradiction between the three source documents, how it was resolved, and the assumptions made |
+| `docs/MANUAL-TEST-GUIDE.md` | Step-by-step manual walkthrough with the expected reading at every step |
+| `docs/TEST-FINDINGS.md` | Independent correctness check and the issues it found |
+| `docs/VERIFICATION-REPORT.md` | What was actually executed, with real output |
+| `docs/UI-DOM-CONTRACT.md` | The selector contract between the UI and the browser tests |
+| `docs/source/` | Plain-text extracts of the three supplied documents |
+| `experiments/cutoff-frequency/content/` | Student-facing aim, theory, procedure and quizzes |
+
+---
+
+## Scope of this prototype
+
+Built and verified: the physics core, the simulation engine, the full bench UI, the grader with
+its twelve diagnostic hints, the dynamic report with CSV export, the statistical validation
+harness, and the offline single-file packaging.
+
+Out of scope here (and reported as such, not as passing): the live Virtual Labs template build
+(`PKG-05`…`PKG-08`), which needs the external `ph3-exp-template` and `ph3-lab-mgmt`
+repositories, and the human acceptance script `UAT-01`…`UAT-10`, which needs two testers.
+`tools/publish/publish.mjs` implements the guarded hand-off those steps consume.

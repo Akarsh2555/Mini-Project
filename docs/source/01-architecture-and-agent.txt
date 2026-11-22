@@ -1,0 +1,1124 @@
+# Slotted-Line Bench Virtual Lab — Architecture & AGENT.md
+Oct 12, 2026 · @Akarsh Chaturvedi
+## What the report and the spec tell us
+The report (5 Oct 2026) is the evidence base and the spec is the build contract. They agree on the stack (pure-TypeScript core, seeded noise, SPA, Vite, CDN-free, template-compatible output). They disagree or stay silent in eleven places. This architecture settles each one; the first is the most dangerous.
+[TABLE]
+# | Gap or conflict | Evidence | Decision in this architecture
+1 | The spec recreates the dead Beam Voltage knob. It gives P(Vr) with a fixed mode centre Vr,mode and no dependence on beam voltage V0. | Spec §2.1; report §7.3 (beam knob has no effect, user bug #19555) | Mode centre follows the transit-time law: (|Vr| + V0) = C·√V0 / (n + 3/4). Peak power scales with beam current and V0, with an oscillation threshold. V0 now moves the mode, the power and the frequency.
+2 | Vite cannot run on the template's Node 16. The spec's Phase 5 asks for Node 12 CI, and the report says ph3-lab-mgmt uses Node 12. | Report §6.2 says Node 12; the template's deployment-script.yml pins Node 16; current Vite needs Node 20+ | Two-stage build. Bundle on a modern Node in the monorepo, commit the static output to experiment/simulation/, and let the template's own Node 16 job run ph3-lab-mgmt over those static files only.
+3 | ES-module bundles fail from file://. Offline autonomy is a stated goal. | Spec §1 item 4 | Emit one classic (IIFE) script and inline CSS. Verify by opening index.html from disk in Playwright.
+4 | Bench order differs. Report: isolator, attenuator, wavemeter, slotted line. Spec: isolator, wavemeter, attenuator, slotted line. | Report §8.1; spec §3.3 | Chain defined as constraints (source first, isolator second, load last, wavemeter and attenuator swappable), not one hard-coded order.
+5 | FSM is linear, real progress is not. A student can detune the wavemeter or unplug a flange after reaching MINIMA_LOCATED. | Spec §3.3 | Statechart whose gates are predicates over physical state. A latch is never trusted.
+6 | Fixed tolerances ignore error propagation. At 9.4 GHz, δfc/fc ≈ 2.06·δf/f + 1.06·δλg/λg. | Computed from spec §2.4 | Two bands: the spec's 1.5% and 2.0% as the pass band, and 3× the propagated uncertainty as a gold band. Both come from config and the channel parameters.
+7 | Wall-clock drift and per-frame noise break grading replay. | Spec §3.2; report §10 | Noise is a pure function of (seed, channel, index). Drift is a function of simulated time. The session is an event log, so any grader can replay it.
+8 | Two detector laws. Spec: square law. Report E2: V = K·P/√(1+P/Pc). | Spec §2.3; report §9.3 | One shared Detector class. The spec's law is its P ≪ Pc limit, and E2 reuses it unchanged.
+9 | Reversed isolator "prevents propagation" is a special case in a continuous model. | Spec §3.3 | Model it as 40 dB reverse isolation. No special-case branch, and the CRO shows a signal buried in noise.
+10 | Noise magnitudes are placeholders, and the wavemeter formula gives transmission only. | Report §10; spec §2.2 | Every magnitude carries provenance (placeholder, datasheet, bench). The dip also attenuates the wave downstream, and the drum reading maps to f_cav through a calibration curve with a per-session error.
+11 | Scope. The report plans five experiments in 10 weeks; the spec plans one in 10 weeks. | Report §14.2; spec §4 | Build this experiment (E1) as the generic engine. E2 to E5 become configuration plus a model. The roadmap below follows the spec's phases and keeps the report's descope order.
+[/TABLE]
+The legacy defects the spec bans (lookup tables, dead controls, localStorage state, CDNs, exact-string checks, static PDF) are all confirmed in report §7.3. They become enforceable lint and test rules in the AGENT.md section.
+## Architecture
+The system is three packages with one-way dependencies (ui depends on engine, engine on core, core on nothing) plus a data-only experiment folder.
+
+layers and data flow · 3 packages, 1 config, 4 delivery steps
+A control change is an event in the log, not a mutation. Because the core is a pure function and the channel is a pure function of (seed, event), the log alone reproduces everything a student saw.
+### Rules the architecture enforces
+Each rule maps to a mechanism and to an automated test, so none of them depends on reviewer vigilance.
+[TABLE]
+Rule | Mechanism | Proof (in the tested codebase)
+No lookup tables | Closed-form models only; a continuity test sweeps each knob | Klystron power never jumps by more than 2 mW per 0.1 V
+No dead controls | Every control in config.json lists the outputs it affects | One test per control perturbs it and demands a change (10 controls, all pass)
+One state, no localStorage | Session = seed + append-only event log | Replaying the log reproduces outputs, records and stage exactly
+Offline | Single-file bundle, no CDN, relative base | Opened from file:// in Chromium: 1 request, 0 errors
+Tolerance, not string match | verify() with a pass band and a 3-sigma gold band | Monte Carlo of 300 simulated students (section on verification)
+Reproducible grading | Counter-based noise, drift as a function of time | Same event id gives the same reading; drift never exceeds 0.02%
+Correct physics | Golden values from Pozar and the IITR klystron anchor | WR-90 at 9.4 GHz: fc 6.557 GHz, lambda_g 44.51 mm
+[/TABLE]
+## Physics core
+Every number a student sees is a closed-form function of the knob positions: no table, no DOM, no randomness. All 24 core tests and 31 engine tests pass; the code below is that tested code.
+### Models
+The klystron mode obeys the transit-time condition, so the mode centre, the width and the power all depend on beam voltage V0. K_c is fixed by one anchor, the IITR procedure's n=1 mode at 205 V with V0 = 300 V.
+|V_r| + V_0 = \frac{K_c \sqrt{V_0}}{n + 3/4}, \qquad \sigma_n = \frac{s\,K_c \sqrt{V_0}}{(n + 3/4)^2}
+
+P_n = P_a \left(\frac{V_0}{V_a}\right)^{5/2} \frac{g(V_0)}{g(V_a)} \frac{N_a}{N}\, e^{-(V_r - V_{c,n})^2 / 2\sigma_n^2}, \qquad g(V_0) = \max\!\left(0,\; 1 - (V_{th}/V_0)^{3/2}\right)
+
+f = \left[ f_0 + k_f (V_r - V_{c,n}) + k_p (V_0 - V_a) \right] \left(1 + w(t)\right), \qquad T(f) = 1 - \frac{A}{1 + 4 Q^2 \left( (f - f_{cav}) / f_{cav} \right)^2}
+
+|V(d)| = \left| e^{\gamma d} + \Gamma_L e^{-\gamma d} \right|, \quad \gamma = \alpha + j\beta, \quad \beta = \frac{2\pi}{\lambda_g}, \quad d = x_{load} - x_{probe}, \qquad V_{det} = \frac{K P}{\sqrt{1 + P / P_c}}
+
+\lambda_g = \frac{c}{\sqrt{f^2 - f_c^2}}, \qquad f_{c,exp} = \sqrt{f^2 - (c/\lambda_g)^2}, \qquad \frac{\delta f_c}{f_c} = \frac{f^2}{f_c^2}\frac{\delta f}{f} + \frac{(c/\lambda_g)^2}{f_c^2}\frac{\delta \lambda_g}{\lambda_g}
+Five choices go beyond the spec, each chosen so no special case is needed:
+Beam voltage is live. It sets the power (V0 to the power 2.5, with a starting-current threshold at 150 V), the frequency (pushing, 0.2 MHz/V) and the mode centre (about 6 V from 300 V to 250 V). Mode n=2 sits at −21 V and n=3 only exists below 185 V; nobody placed them, the law did.
+Per-student frequency. f0 is drawn from the seed in 10 MHz steps between 8.8 and 9.8 GHz, so no two students share an answer. The spec's 9.4 GHz is the test fixture.
+Wall loss. alpha = 0.0127 Np/m (copper WR-90) lifts a short-circuit null about 58 dB below the antinode at 100 mm, as on a real line.
+One detector law. The spec's square law is the P << Pc limit of the report's E2 law, so E2 reuses this class unchanged.
+Probe geometry. The carriage ruler increases toward the load, and the movable short moves the load plane, so the short knob shifts the whole pattern.
+### Golden values asserted by the tests
+[TABLE]
+Case | Expected | Source
+WR-90 at 9.4 GHz | fc 6.5571 GHz, lambda_0 31.893 mm, lambda_g 44.51 mm | Pozar; report §9.1
+Round trip | fc_exp equals c/2a to 1e-12 for any f | closed form
+Short circuit | minima every lambda_g/2 = 22.25 mm, null at the load plane | theory
+Resistive load, S = 2 | |G| = 1/3, return loss 9.54 dB, mismatch loss 0.51 dB | report §9.2
+Wavemeter | 2.22 dB dip at resonance, half depth at f/(2Q) | spec §2.2
+Klystron anchor | 25 mW at 300 V and −205 V; half power at 9 V off centre | IITR procedure (197 to 215 V)
+Sensitivity at 9.4 GHz | 2.055 on df/f, 1.055 on d(lambda_g)/lambda_g | derived above
+Continuity | klystron power never steps by more than 2 mW per 0.1 V | legacy lookup-table ban
+[/TABLE]
+### Code: constants, randomness, dispersion
+// packages/core/src/constants.ts
+export const C0 = 299_792_458; // m/s, exact
+export const WR90 = { a_m: 22.86e-3, b_m: 10.16e-3 } as const;
+export const TWO_PI = 2 * Math.PI;
+
+// packages/core/src/prng.ts
+// Counter-based noise: a pure function of (seed, channel, index), so a reading never depends on
+// frame count or call order. That is what makes a graded session replayable from its log.
+export function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function fmix32(h: number): number {
+  h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b);
+  h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35);
+  h ^= h >>> 16; return h >>> 0;
+}
+export function hashString(s: string): number {           // seed from a student ID
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return fmix32(h);
+}
+function mix(...xs: number[]): number {
+  let h = 0x9e3779b9;
+  for (let i = 0; i < xs.length; i++) h = fmix32(h ^ fmix32((xs[i]! | 0) + Math.imul(i + 1, 0x9e3779b9)));
+  return h;
+}
+export function uniformAt(seed: number, channel: string, index: number, lane = 0): number {
+  return mulberry32(mix(seed, hashString(channel), index, lane))();
+}
+export function gaussianAt(seed: number, channel: string, index: number): number {
+  const u1 = Math.max(uniformAt(seed, channel, index, 0), 1e-12);
+  const u2 = uniformAt(seed, channel, index, 1);
+  return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+}
+/** Bounded slow drift as a pure function of time: |drift| <= amp, no state. */
+export function makeDrift(seed: number, channel: string, amp: number): (t_s: number) => number {
+  const w = [0.5, 0.3, 0.2];
+  const period = w.map((_, k) => 90 + 510 * uniformAt(seed, channel + '.T', k)); // 90-600 s
+  const phase = w.map((_, k) => 2 * Math.PI * uniformAt(seed, channel + '.p', k));
+  return t_s => amp * w.reduce((a, wk, k) => a + wk * Math.sin((2 * Math.PI * t_s) / period[k]! + phase[k]!), 0);
+}
+
+// packages/core/src/waveguide.ts
+import { C0, WR90, TWO_PI } from './constants';
+export interface CutoffEstimate { fc_Hz: number; lambdaC_m: number }
+
+export class WaveguideDispersion {
+  constructor(readonly a_m: number = WR90.a_m, readonly b_m: number = WR90.b_m) {
+    if (!(a_m > b_m && b_m > 0)) throw new RangeError('need a > b > 0');
+  }
+  get lambdaC_m(): number { return 2 * this.a_m; }
+  get fc_Hz(): number { return C0 / (2 * this.a_m); }
+  get fcTE20_Hz(): number { return C0 / this.a_m; }
+  isSingleMode(f_Hz: number): boolean { return f_Hz > this.fc_Hz && f_Hz < this.fcTE20_Hz; }
+  lambda0_m(f_Hz: number): number { return C0 / f_Hz; }
+
+  lambdaG_m(f_Hz: number): number {
+    if (!(f_Hz > this.fc_Hz)) throw new RangeError(`f=${f_Hz} Hz is at or below cutoff ${this.fc_Hz} Hz`);
+    return C0 / Math.sqrt(f_Hz * f_Hz - this.fc_Hz * this.fc_Hz);
+  }
+  beta_radPerM(f_Hz: number): number { return TWO_PI / this.lambdaG_m(f_Hz); }
+  /** Below cutoff the field decays: alpha = 2 pi sqrt((1/lc)^2 - (1/l0)^2). */
+  evanescentAlpha_NpPerM(f_Hz: number): number {
+    if (f_Hz >= this.fc_Hz) return 0;
+    return TWO_PI * Math.sqrt(1 / this.lambdaC_m ** 2 - 1 / this.lambda0_m(f_Hz) ** 2);
+  }
+  /** Experiment formula. Null when lambdaG <= lambda0 (no physical solution). */
+  cutoffFromMeasurement(f_Hz: number, lambdaG_m: number): CutoffEstimate | null {
+    const g = C0 / lambdaG_m;
+    if (!(f_Hz > g)) return null;
+    const fc = Math.sqrt(f_Hz * f_Hz - g * g);
+    return { fc_Hz: fc, lambdaC_m: C0 / fc };
+  }
+  /** d(fc)/fc = kf d(f)/f + kl d(lambdaG)/lambdaG at the operating point. */
+  sensitivity(f_Hz: number): { kf: number; kl: number } {
+    const g2 = (C0 / this.lambdaG_m(f_Hz)) ** 2, fc2 = f_Hz * f_Hz - g2;
+    return { kf: (f_Hz * f_Hz) / fc2, kl: g2 / fc2 };
+  }
+  /** GUM combined relative uncertainty of fc from uncorrelated relative uncertainties. */
+  fcRelUncertainty(f_Hz: number, uF_rel: number, uLambdaG_rel: number): number {
+    const { kf, kl } = this.sensitivity(f_Hz);
+    return Math.hypot(kf * uF_rel, kl * uLambdaG_rel);
+  }
+}
+### Code: klystron and wavemeter
+// packages/core/src/klystron.ts
+export interface KlystronParams {
+  anchor: { n: number; vrMag_V: number; v0_V: number };  // observed mode: n=1 at 205 V when V0 = 300 V
+  f0_Hz: number;            // frequency at mode centre, anchor V0 (set per session from the seed)
+  kf_Hz_per_V: number;      // electronic tuning slope d f / d Vr
+  kPush_Hz_per_V: number;   // beam-voltage pushing
+  pAnchor_W: number; sigmaAnchor_V: number; v0Threshold_V: number;
+  powerExponent: number;    // 2.5 for a space-charge-limited beam
+  modeRolloff: number;      // P_n ~ (Na/N)^modeRolloff
+  nMax: number;
+}
+export interface KlystronState { oscillating: boolean; power_W: number; freq_Hz: number; mode: number | null; vrCentre_V: number | null }
+const OFF: KlystronState = { oscillating: false, power_W: 0, freq_Hz: 0, mode: null, vrCentre_V: null };
+const OSC_MIN_W = 1e-6;
+
+export class ReflexKlystron {
+  private readonly kc: number;
+  private readonly sTheta: number;
+  constructor(readonly p: KlystronParams) {
+    const Na = p.anchor.n + 0.75;
+    this.kc = ((p.anchor.vrMag_V + p.anchor.v0_V) * Na) / Math.sqrt(p.anchor.v0_V);
+    this.sTheta = (p.sigmaAnchor_V * Na) / (p.anchor.vrMag_V + p.anchor.v0_V);
+  }
+  /** Signed repeller voltage at the centre of mode n for beam voltage V0, or null if unreachable. */
+  modeCentre_V(n: number, v0_V: number): number | null {
+    if (v0_V <= 0) return null;
+    const mag = (this.kc * Math.sqrt(v0_V)) / (n + 0.75) - v0_V;
+    return mag > 0 ? -mag : null;
+  }
+  sigma_V(n: number, v0_V: number): number { return (this.sTheta * this.kc * Math.sqrt(v0_V)) / (n + 0.75) ** 2; }
+  private gate(v0: number): number { return Math.max(0, 1 - Math.pow(this.p.v0Threshold_V / v0, 1.5)); }
+  peakPower_W(n: number, v0_V: number): number {
+    const p = this.p, g0 = this.gate(p.anchor.v0_V);
+    if (v0_V <= 0 || g0 === 0) return 0;
+    return p.pAnchor_W * Math.pow(v0_V / p.anchor.v0_V, p.powerExponent) * (this.gate(v0_V) / g0)
+      * Math.pow((p.anchor.n + 0.75) / (n + 0.75), p.modeRolloff);
+  }
+  /** v0_V >= 0 beam voltage; vr_V <= 0 repeller voltage as set on the supply dial. */
+  state(v0_V: number, vr_V: number): KlystronState {
+    if (v0_V <= 0 || vr_V >= 0) return OFF;
+    let total = 0, best = 0, bestN: number | null = null, bestVc = 0;
+    for (let n = 0; n <= this.p.nMax; n++) {
+      const vc = this.modeCentre_V(n, v0_V);
+      if (vc === null) continue;
+      const pn = this.peakPower_W(n, v0_V) * Math.exp(-((vr_V - vc) ** 2) / (2 * this.sigma_V(n, v0_V) ** 2));
+      total += pn;
+      if (pn > best) { best = pn; bestN = n; bestVc = vc; }
+    }
+    if (bestN === null || total < OSC_MIN_W) return OFF;
+    const f = this.p.f0_Hz + this.p.kf_Hz_per_V * (vr_V - bestVc) + this.p.kPush_Hz_per_V * (v0_V - this.p.anchor.v0_V);
+    return { oscillating: true, power_W: total, freq_Hz: f, mode: bestN, vrCentre_V: bestVc };
+  }
+}
+
+// packages/core/src/wavemeter.ts
+// The drum sets the cavity frequency through a printed chart; the real cavity deviates by a hidden
+// per-session fractional error (calErr). T(f) = 1 - A / (1 + 4 Q^2 ((f - fcav)/fcav)^2); FWHM = fcav / Q.
+export interface WavemeterParams { fLo_Hz: number; fHi_Hz: number; drumMax_mm: number; curvature: number; Q_L: number; A_dip: number }
+
+export class Wavemeter {
+  constructor(readonly p: WavemeterParams) {}
+  /** The printed chart: the frequency the student reads for a drum setting. */
+  nominalFreq_Hz(drum_mm: number): number {
+    const u = Math.min(Math.max(drum_mm / this.p.drumMax_mm, 0), 1);
+    return this.p.fLo_Hz + (this.p.fHi_Hz - this.p.fLo_Hz) * (u + this.p.curvature * u * (1 - u));
+  }
+  /** The physical cavity: the chart scaled by the instrument's hidden calibration error. */
+  cavityFreq_Hz(drum_mm: number, calErr: number): number { return this.nominalFreq_Hz(drum_mm) * (1 + calErr); }
+  /** Power transmission in (0, 1]; 1 means detuned. */
+  transmission(fosc_Hz: number, drum_mm: number, calErr: number): number {
+    const fc = this.cavityFreq_Hz(drum_mm, calErr), d = (fosc_Hz - fc) / fc;
+    return 1 - this.p.A_dip / (1 + 4 * this.p.Q_L ** 2 * d * d);
+  }
+  dipDepth_dB(fosc_Hz: number, drum_mm: number, calErr: number): number { return -10 * Math.log10(this.transmission(fosc_Hz, drum_mm, calErr)); }
+  /** Ground truth only: the drum setting at which the cavity resonates at f. */
+  drumForFreq_mm(f_Hz: number, calErr: number): number {
+    let lo = 0, hi = this.p.drumMax_mm;
+    for (let i = 0; i < 80; i++) { const mid = (lo + hi) / 2; if (this.cavityFreq_Hz(mid, calErr) < f_Hz) lo = mid; else hi = mid; }
+    return (lo + hi) / 2;
+  }
+}
+### Code: slotted line, detector, passives, signal chain
+// packages/core/src/slottedline.ts
+import { WaveguideDispersion } from './waveguide';
+export interface Complex { re: number; im: number }
+export const gammaPolar = (mag: number, phase_rad: number): Complex => ({ re: mag * Math.cos(phase_rad), im: mag * Math.sin(phase_rad) });
+export const SHORT: Complex = gammaPolar(1, Math.PI);   // -1 = 1 * exp(j pi)
+export const MATCHED: Complex = { re: 0, im: 0 };
+export const swrFromGamma = (g: Complex): number => { const m = Math.hypot(g.re, g.im); return m >= 1 ? Infinity : (1 + m) / (1 - m); };
+
+export interface SlottedLineParams { alpha_NpPerM: number; coupling: number; travel_mm: number }
+
+export class SlottedLine {
+  constructor(readonly wg: WaveguideDispersion, readonly p: SlottedLineParams) {}
+
+  /** |V(d)| relative to the incident amplitude at the load plane; d is the distance toward the generator. */
+  fieldMagnitude(d_m: number, f_Hz: number, gamma: Complex): number {
+    const bd = this.wg.beta_radPerM(f_Hz) * d_m;
+    const ep = Math.exp(this.p.alpha_NpPerM * d_m), em = 1 / ep;
+    const c = Math.cos(bd), s = Math.sin(bd);
+    const re = ep * c + em * (gamma.re * c + gamma.im * s);
+    const im = ep * s + em * (gamma.im * c - gamma.re * s);
+    return Math.hypot(re, im);
+  }
+  /** The ruler reads increasing toward the load. Null when the probe would sit past the load plane. */
+  distanceFromLoad_m(xCarriage_mm: number, xLoad_mm: number): number | null {
+    const d = (xLoad_mm - xCarriage_mm) * 1e-3;
+    return d >= 0 ? d : null;
+  }
+  /** Analytic null positions on the ruler (mm), nearest the load first. Ground truth for scoring. */
+  minimaRuler_mm(f_Hz: number, gamma: Complex, xLoad_mm: number, count: number): number[] {
+    const beta = (2 * Math.PI) / this.wg.lambdaG_m(f_Hz), phiL = Math.atan2(gamma.im, gamma.re);
+    const out: number[] = [];
+    for (let k = -4; out.length < count && k < 400; k++) {
+      const d = (phiL + Math.PI + 2 * Math.PI * k) / (2 * beta);   // phiL - 2 beta d = -pi (mod 2 pi)
+      if (d >= 0) out.push(xLoad_mm - d * 1e3);
+    }
+    return out.sort((a, b) => b - a);
+  }
+}
+
+// packages/core/src/detector.ts and passives.ts (condensed)
+export class Detector {                       // V = K P / sqrt(1 + P/Pc): square law for P << Pc
+  constructor(readonly p: { K_V_per_W: number; Pc_W: number; mMin: number }) {}
+  voltage_V(P_W: number, tuning = 1): number { const P = Math.max(P_W, 0) * tuning; return (this.p.K_V_per_W * P) / Math.sqrt(1 + P / this.p.Pc_W); }
+  /** Plunger tuning factor in [mMin, 1], period lambdaG/2 in plunger travel. */
+  tuning(plunger_mm: number, optimum_mm: number, lambdaG_m: number): number {
+    const c = Math.cos((Math.PI * (plunger_mm - optimum_mm) * 1e-3) / (lambdaG_m / 2));
+    return this.p.mMin + (1 - this.p.mMin) * c * c;
+  }
+}
+const dB = (x: number) => Math.pow(10, -x / 10);
+export class Isolator {                       // reversed is not a special case: it is 40 dB of loss
+  constructor(readonly p: { forwardLoss_dB: number; reverseIsolation_dB: number }) {}
+  gain(reversed: boolean): number { return dB(reversed ? this.p.reverseIsolation_dB : this.p.forwardLoss_dB); }
+}
+export class VariableAttenuator {
+  constructor(readonly p: { insertionLoss_dB: number; maxDial_dB: number }) {}
+  gain(dial_dB: number, calErr: number): number { const d = Math.min(Math.max(dial_dB, 0), this.p.maxDial_dB); return dB(this.p.insertionLoss_dB + d * (1 + calErr)); }
+}
+
+// packages/core/src/chain.ts: the one pure function from knob positions to noise-free instrument values
+export function solveBench(c: BenchControls, m: BenchModels, env: BenchEnvironment): BenchOutputs {
+  const xLoad = env.loadPlaneBase_mm + c.shortPos_mm;
+  const dead: BenchOutputs = { oscillating: false, freq_Hz: 0, sourcePower_W: 0, wavemeterT: 1, dip_dB: 0, incidentPower_W: 0,
+    probePower_W: 0, detectorV_V: 0, acAmplitude_V: 0, dcLevel_V: 0, lambdaG_m: null, xLoad_mm: xLoad, probeBeyondLoad: false };
+  const k = m.klystron.state(c.beamV, c.repellerV);
+  if (!k.oscillating) return dead;
+  const f = k.freq_Hz * (1 + env.freqWander);                 // thermal wander from the channel
+  if (!(f > m.wg.fc_Hz)) return { ...dead, oscillating: true, freq_Hz: f, sourcePower_W: k.power_W };
+  const T = m.wavemeter.transmission(f, c.wavemeterDrum_mm, env.wavemeterCalErr);
+  const link = c.linkOk ? 1 : 0;                              // topology valid and every flange bolted
+  const pInc = k.power_W * m.isolator.gain(c.isolatorReversed) * T
+    * m.attenuator.gain(c.attenuatorDial_dB, env.attenuatorCalErr) * link;
+  const lg = m.wg.lambdaG_m(f);
+  const d = m.line.distanceFromLoad_m(c.carriageTrue_mm, xLoad);
+  const base = { ...dead, oscillating: true, freq_Hz: f, sourcePower_W: k.power_W, wavemeterT: T, dip_dB: -10 * Math.log10(T), incidentPower_W: pInc, lambdaG_m: lg };
+  if (d === null) return { ...base, probeBeyondLoad: true };
+  const v = m.line.fieldMagnitude(d, f, c.termination);
+  const depth = Math.min(Math.max(c.probeDepth, 0), 1);
+  const pProbe = pInc * m.line.p.coupling * depth * depth * v * v;   // coupling ~ depth^2
+  const vdet = m.detector.voltage_V(pProbe, m.detector.tuning(c.detectorPlunger_mm, env.detectorOptimum_mm, lg));
+  return { ...base, probePower_W: pProbe, detectorV_V: vdet, acAmplitude_V: c.amOn ? vdet : 0, dcLevel_V: c.amOn ? vdet / 2 : vdet };
+}
+## Engine: imperfections, connections and progress
+Three pieces make the bench behave like hardware: a seeded channel adds the imperfections, a validator decides whether power can flow, and a stage function reports progress without latching.
+### MeasurementChannel
+The channel is the only place randomness enters. A reading is a pure function of (seed, channel, event id), so the same user action always gives the same reading, however often the UI redraws. Drift is a function of bench time, not of a random walk, so any grader can evaluate it at any instant.
+[TABLE]
+Impairment | Magnitude (source) | Implementation
+Klystron frequency wander | ±0.02 % (spec) | makeDrift(seed, t): three bounded sinusoids, periods 90 to 600 s
+Detector noise | 1 % multiplicative (report), 0.5 % of full scale additive (spec) | gaussianAt(seed, channel, eventId)
+Meter resolution | 1 division = 1 mV on a 100 mV range | rounded in readMeter (realistic only)
+Carriage backlash | ±0.02 mm on reversal (spec) | Carriage keeps the side of the last move: true = indicated − side × 0.02 mm
+Vernier | 0.01 mm (spec) | The control itself steps in 0.01 mm, in both profiles
+Calibration | wavemeter ±0.1 %, attenuator ±2 % of dial (report) | Uniform draw from the seed, fixed for the session
+Hidden set-up | detector plunger optimum, klystron f0 | Drawn from the seed in both profiles
+[/TABLE]
+The spec's "Ideal vs Realistic" switch selects the ChannelConfig. Ideal zeroes every row above except the vernier and the hidden set-up, so ideal students still get different frequencies.
+// packages/engine/src/channel.ts
+import { makeDrift, gaussianAt, uniformAt, BenchEnvironment } from '@lab/core';
+
+export type NoiseProfile = 'ideal' | 'realistic';
+export interface ChannelConfig {
+  freqWanderRel: number; detMultSigma: number; detAddSigmaFS: number; meterQuantise: boolean;
+  backlash_mm: number; wavemeterCalBound: number; attenuatorCalBound: number;
+  vernier_mm: number; meterFullScale_V: number; meterDivisions: number; loadPlaneBase_mm: number;
+}
+
+/** reading = quantise( true * (1 + mult*g1) + add*FS*g2 ), every draw pure in (seed, channel, eventId). */
+export class MeasurementChannel {
+  private readonly wander: (t: number) => number;
+  private readonly wmCal: number; private readonly attCal: number; private readonly plunger: number;
+  constructor(readonly seed: number, readonly profile: NoiseProfile, readonly cfg: ChannelConfig) {
+    this.wander = makeDrift(seed, 'klystron.f', cfg.freqWanderRel);
+    this.wmCal = cfg.wavemeterCalBound * (2 * uniformAt(seed, 'cal.wavemeter', 0) - 1);
+    this.attCal = cfg.attenuatorCalBound * (2 * uniformAt(seed, 'cal.attenuator', 0) - 1);
+    this.plunger = 3 + 10 * uniformAt(seed, 'detector.plunger', 0);
+  }
+  /** Hidden per-session truth at bench time t (seconds). */
+  environment(t_s: number): BenchEnvironment {
+    return { freqWander: this.wander(t_s), wavemeterCalErr: this.wmCal, attenuatorCalErr: this.attCal,
+      detectorOptimum_mm: this.plunger, loadPlaneBase_mm: this.cfg.loadPlaneBase_mm };
+  }
+  /** Meter or CRO reading, tied to the user action (eventId) that caused it. */
+  readMeter(trueV: number, eventId: number): number {
+    const c = this.cfg;
+    const v = trueV * (1 + c.detMultSigma * gaussianAt(this.seed, 'det.mult', eventId))
+      + c.detAddSigmaFS * c.meterFullScale_V * gaussianAt(this.seed, 'det.add', eventId);
+    const noisy = Math.max(0, v);
+    if (!c.meterQuantise) return noisy;
+    const q = c.meterFullScale_V / c.meterDivisions;
+    return Math.round(noisy / q) * q;
+  }
+  /** Cosmetic noise for the 60 FPS CRO trace: a separate channel, never used in grading. */
+  displayNoise(frame: number): number { return gaussianAt(this.seed, 'display', frame); }
+  newCarriage(): Carriage { return new Carriage(this.cfg.vernier_mm, this.cfg.backlash_mm); }
+}
+
+/** The student sets the INDICATED position; the nut sits on one thread flank, so TRUE = indicated - side * backlash.
+ *  Approach every null from the same side and the error cancels in the spacing. */
+export class Carriage {
+  private sideV = 0;
+  private last = 0;
+  get side(): number { return this.sideV; }            // +1, -1, or 0 before the first move
+  constructor(private readonly vernier: number, private readonly backlash: number) {}
+  move(requested_mm: number): { indicated_mm: number; true_mm: number; reversed: boolean } {
+    const q = Math.round(requested_mm / this.vernier) * this.vernier;
+    const dir = Math.sign(q - this.last);
+    const reversed = dir !== 0 && this.sideV !== 0 && dir !== this.sideV;
+    if (dir !== 0) this.sideV = dir;
+    this.last = q;
+    return { indicated_mm: q, true_mm: q - this.sideV * this.backlash, reversed };
+  }
+}
+### Bench connection validator
+Waveguide components are two-port, so a valid bench is a simple directed path: at most one outgoing and one incoming link per component, no cycles (the DAG check), the klystron first, a termination last. The required order comes from config.json, with one swappable group, so the report's order (attenuator before wavemeter) and the spec's order both pass, and another experiment reuses the validator unchanged.
+Every failure returns a code and a physical reason, never a bare "wrong". A loose flange is a warning, not an error: the bench is wired correctly but solveBench receives linkOk = false and delivers zero power. A reversed isolator is not a topology fault at all; it is 40 dB of loss in the physics.
+// packages/engine/src/topology.ts
+export type ComponentKind = 'klystron' | 'isolator' | 'wavemeter' | 'attenuator' | 'slotted' | 'short' | 'matchedLoad';
+export interface PlacedComponent { id: string; kind: ComponentKind }
+/** The output flange of `from` is bolted (or not) to the input flange of `to`. The UI only allows out -> in. */
+export interface Link { from: string; to: string; bolted: boolean }
+export type Stage = ComponentKind | { anyOrder: ComponentKind[] };
+export interface TopologyRule { required: Stage[]; terminal: ComponentKind[]; why: Record<string, string> }
+export interface Diagnostic { code: string; severity: 'error' | 'warning'; message: string; components?: string[] }
+export interface TopologyResult { ok: boolean; allBolted: boolean; chain: string[] | null; terminal: ComponentKind | null; diagnostics: Diagnostic[] }
+
+export function validateTopology(components: PlacedComponent[], links: Link[], rule: TopologyRule): TopologyResult {
+  const dx: Diagnostic[] = [];
+  const err = (code: string, message: string, c?: string[]) => dx.push({ code, severity: 'error', message, ...(c ? { components: c } : {}) });
+  const byId = new Map(components.map(c => [c.id, c]));
+  const kindOf = (id: string) => byId.get(id)!.kind;
+
+  const next = new Map<string, string>(), indeg = new Map<string, number>();
+  let allBolted = true;
+  for (const l of links) {
+    if (!byId.has(l.from) || !byId.has(l.to)) { err('dangling-link', 'A link refers to a component that is not on the bench.'); continue; }
+    if (l.from === l.to) { err('self-link', 'A component cannot be connected to itself.', [l.from]); continue; }
+    if (next.has(l.from)) err('branch', `${l.from} output feeds two components. Waveguide ports are two-port: use one chain.`, [l.from]);
+    next.set(l.from, l.to);
+    indeg.set(l.to, (indeg.get(l.to) ?? 0) + 1);
+    if (!l.bolted) { allBolted = false; dx.push({ code: 'flange-loose', severity: 'warning', message: `The flange between ${l.from} and ${l.to} is not bolted: the joint leaks and no power is delivered.`, components: [l.from, l.to] }); }
+  }
+  for (const [id, n] of indeg) if (n > 1) err('merge', `${id} input is fed by ${n} components.`, [id]);
+
+  for (const c of components) {                    // cycle detection on the functional graph
+    const seen = new Set<string>(); let cur: string | undefined = c.id;
+    while (cur !== undefined && !seen.has(cur)) { seen.add(cur); cur = next.get(cur); }
+    if (cur !== undefined) { err('cycle', 'The connections form a loop.', [...seen]); break; }
+  }
+  if (dx.some(d => d.severity === 'error')) return { ok: false, allBolted, chain: null, terminal: null, diagnostics: dx };
+
+  const sources = components.filter(c => c.kind === 'klystron');
+  if (sources.length !== 1) { err('source-count', sources.length === 0 ? 'There is no klystron mount on the bench.' : 'Only one klystron mount can drive the bench.'); return { ok: false, allBolted, chain: null, terminal: null, diagnostics: dx }; }
+  const src = sources[0]!;
+  if ((indeg.get(src.id) ?? 0) > 0) err('source-not-first', 'The klystron mount must be the first component: nothing may feed it.', [src.id]);
+
+  const chain: string[] = [src.id];
+  for (let cur = next.get(src.id); cur !== undefined; cur = next.get(cur)) chain.push(cur);
+  const placedKinds = new Set(components.map(c => c.kind));
+  const chainKinds = chain.map(kindOf);
+
+  let i = 1;
+  for (const st of rule.required) {
+    if (typeof st === 'string') {
+      if (st === 'klystron') continue;              // pinned first above
+      if (chainKinds[i] !== st) {
+        const found = chainKinds[i];
+        err(placedKinds.has(st) ? 'wrong-order' : 'missing-component',
+          (placedKinds.has(st)
+            ? (found ? `Expected the ${st} here, found the ${found}. ` : `The ${st} is on the bench but is not connected after ${chain[chain.length - 1]}. `)
+            : `The ${st} is missing. `) + (rule.why[st] ?? ''), found ? [chain[i]!] : []);
+        break;
+      }
+      i++;
+    } else {
+      const group = chainKinds.slice(i, i + st.anyOrder.length);
+      const ok = st.anyOrder.every(k => group.includes(k)) && group.length === st.anyOrder.length;
+      if (!ok) {
+        const missing = st.anyOrder.filter(k => !group.includes(k));
+        err(missing.some(k => !placedKinds.has(k)) ? 'missing-component' : 'wrong-order',
+          `Between the isolator and the slotted section the bench needs the ${st.anyOrder.join(' and ')} (in either order). ` + missing.map(k => rule.why[k] ?? '').join(' '));
+        break;
+      }
+      i += st.anyOrder.length;
+    }
+  }
+  if (!dx.some(d => d.severity === 'error')) {
+    const last = chainKinds[chainKinds.length - 1]!;
+    if (!rule.terminal.includes(last) || chain.length !== i + 1) {
+      err(chain.length > i + 1 ? 'extra-components' : 'open-end', chain.length > i + 1 ? 'There are components after the termination.' : (rule.why['terminal'] ?? 'The waveguide must end in a termination.'));
+    }
+  }
+  const ok = !dx.some(d => d.severity === 'error');
+  return { ok, allBolted, chain: ok ? chain : null, terminal: ok ? chainKinds[chainKinds.length - 1]! : null, diagnostics: dx };
+}
+### Stage machine
+The spec's six states are kept, but the stage is a pure function of live physics and the immutable log; nothing is latched.
+
+stage machine · 6 states, 2 kinds of gate
+Actions are gated by physics, not by stage: you may record a minimum whenever the source is running, and you may submit once a valid frequency and two distinct minima exist.
+// packages/engine/src/fsm.ts
+export type StageName = 'UNASSEMBLED' | 'ASSEMBLED' | 'SOURCE_OSCILLATING' | 'WAVEMETER_TUNED' | 'MINIMA_LOCATED' | 'CALCULATED_AND_VERIFIED';
+export interface StageInputs {
+  assembled: boolean;            // topology valid AND every flange bolted (live)
+  oscillating: boolean;          // klystron output above threshold (live)
+  validFrequencyRecords: number; // records taken while the dip was >= minDip_dB (from the log)
+  distinctMinima: number;        // minima >= minSeparation_mm apart, recorded while live (from the log)
+  verifiedPass: boolean;         // a submission passed (from the log)
+}
+export function deriveStage(s: StageInputs, minFreq = 1, minMinima = 2): StageName {
+  if (!s.assembled) return 'UNASSEMBLED';
+  if (!s.oscillating) return 'ASSEMBLED';
+  if (s.validFrequencyRecords < minFreq) return 'SOURCE_OSCILLATING';
+  if (s.distinctMinima < minMinima) return 'WAVEMETER_TUNED';
+  if (!s.verifiedPass) return 'MINIMA_LOCATED';
+  return 'CALCULATED_AND_VERIFIED';
+}
+export function allowedActions(s: StageInputs): Record<'recordFrequency' | 'recordMinimum' | 'submit', boolean> {
+  const live = s.assembled && s.oscillating;
+  return { recordFrequency: live, recordMinimum: live, submit: s.validFrequencyRecords >= 1 && s.distinctMinima >= 2 };
+}
+### Session: one object, one log
+The session replaces the legacy's 97 localStorage reads. It is a seed, a profile and an append-only event log; everything else is derived. Replaying a student's log with their seed rebuilds their exact bench, readings and verdict, which is how an instructor regrades or audits a submission.
+// packages/engine/src/session.ts (outline of the tested class)
+export type SessionEvent =
+  | { seq: number; t: number; type: 'place'; components: PlacedComponent[] }
+  | { seq: number; t: number; type: 'link'; links: Link[] }
+  | { seq: number; t: number; type: 'control'; id: string; value: number | boolean }
+  | { seq: number; t: number; type: 'recordFrequency'; drum_mm: number; f_user_Hz: number }
+  | { seq: number; t: number; type: 'recordMinimum'; x_mm: number }
+  | { seq: number; t: number; type: 'submit'; f_Hz: number; lambdaG_m: number; fc_Hz: number };
+
+export class Session {
+  constructor(cfg: ExperimentConfig, seed: number, profile: NoiseProfile)  // models, channel, carriage from the seed
+  static replay(cfg: ExperimentConfig, seed: number, profile: NoiseProfile, log: SessionEvent[]): Session
+  do(event: DistributiveOmit<SessionEvent, 'seq' | 't'>, t: number): void   // stamps seq and bench time, then apply()
+  apply(e: SessionEvent): void              // the only mutation; records capture the bench state at that instant
+  outputs(t_s: number): BenchOutputs        // pure given the log: knobs -> solveBench -> true values
+  truth(t_s: number): Truth                 // fc from geometry; f and lambda_g averaged over the student's own records
+  get topology(): TopologyResult
+  get stage(): StageName
+}
+## UI and instrument rack
+The UI draws state and emits events; it owns no physics, so every pixel on the CRO and every digit on a meter traces back to solveBench through the channel. The layout adapts the report's left, centre, right plan, with the theory drawer closed by default.
+
+screen layout · 5 regions, bench in the centre
+Below 720 px the regions stack (toolbar, bench, rack, tabs) and the drawer becomes a modal sheet.
+### Controls and what each one changes
+Every row maps to an entry in config.json whose affects list is enforced by the no-dead-controls test. Display-only rows are covered by a Playwright pixel-diff instead.
+[TABLE]
+Instrument | Control | Range, step | Changes
+Klystron supply | Beam voltage (3-turn knob) | 0 to 300 V, 1 V | Power, frequency, mode centre
+ | Repeller voltage | −250 to −10 V, 0.5 V | Mode, power, electronic tuning
+ | 1 kHz AM switch | on / off | CRO square wave, meter AC reading
+Isolator | Flip | on / off | 0.5 dB forward, 40 dB reversed
+Frequency meter | Drum vernier | 0 to 40 mm, 0.01 mm | 2.2 dB dip; chart frequency
+Attenuator | Dial | 0 to 50 dB, 0.5 dB | Probe power
+Slotted section | Carriage vernier | 0 to 150 mm, 0.01 mm | Probe position, with backlash
+ | Probe depth | 0 to 1, 0.01 | Coupling, proportional to depth squared
+ | Detector plunger | 0 to 30 mm, 0.01 mm | Tuning factor, period lambda_g/2
+Movable short | Micrometer | 0 to 60 mm, 0.01 mm | Load-plane position
+CRO and SWR meter | V/div, time/div, AC/DC, range | display only | Rendering only
+[/TABLE]
+### Reference components
+Both snippets ran in headless Chromium against the real session: arrow keys, PageUp/PageDown, Home and End moved the beam knob 0 to 10 to 11 to 21 to 300 to 0 with correct aria-valuetext, and the CRO drew a 1 kHz square wave at a median of 0.3 ms per frame (95th percentile 0.6 ms) on this machine. That is a desktop figure; re-measure on a mid-range phone in Phase 5.
+// packages/ui/src/knob.ts: keyboard-first, multi-turn rotary control
+export interface KnobSpec { id: string; label: string; unit: string; min: number; max: number; step: number; pageStep: number; value: number; turns?: number }
+const decimals = (step: number) => Math.max(0, Math.ceil(-Math.log10(step)));
+
+export function mountKnob(host: HTMLElement, spec: KnobSpec, onChange: (v: number) => void) {
+  const dp = decimals(spec.step), turns = spec.turns ?? 1;
+  let value = spec.value;
+  const snap = (v: number) => Number(Math.min(spec.max, Math.max(spec.min, Math.round(v / spec.step) * spec.step)).toFixed(dp));
+  const render = () => {
+    host.setAttribute('aria-valuenow', String(value));
+    host.setAttribute('aria-valuetext', `${value.toFixed(dp)} ${spec.unit}`.trim());
+    host.style.setProperty('--angle', `${((value - spec.min) / (spec.max - spec.min)) * 360 * turns}deg`);
+  };
+  const commit = (v: number) => { const n = snap(v); if (n !== value) { value = n; render(); onChange(n); } };
+
+  host.tabIndex = 0;
+  host.setAttribute('role', 'slider');
+  host.setAttribute('aria-label', spec.label);
+  host.setAttribute('aria-valuemin', String(spec.min));
+  host.setAttribute('aria-valuemax', String(spec.max));
+  host.style.touchAction = 'none';
+  render();
+
+  host.addEventListener('keydown', e => {
+    const m = e.shiftKey ? 10 : 1;                    // Shift = ten steps at once
+    const k = e.key;
+    if (k === 'ArrowRight' || k === 'ArrowUp') commit(value + spec.step * m);
+    else if (k === 'ArrowLeft' || k === 'ArrowDown') commit(value - spec.step * m);
+    else if (k === 'PageUp') commit(value + spec.pageStep);
+    else if (k === 'PageDown') commit(value - spec.pageStep);
+    else if (k === 'Home') commit(spec.min);
+    else if (k === 'End') commit(spec.max);
+    else return;
+    e.preventDefault();
+  });
+
+  // Pointer: rotate about the centre; unwrap the angle so multi-turn knobs keep counting.
+  let lastAngle = 0, acc = 0;
+  const angleAt = (e: PointerEvent) => { const r = host.getBoundingClientRect(); return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)); };
+  host.addEventListener('pointerdown', e => { host.setPointerCapture(e.pointerId); lastAngle = angleAt(e); acc = value; host.focus(); });
+  host.addEventListener('pointermove', e => {
+    if (!host.hasPointerCapture(e.pointerId)) return;
+    let d = angleAt(e) - lastAngle; lastAngle = angleAt(e);
+    if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI;
+    acc += (d / (2 * Math.PI)) * ((spec.max - spec.min) / turns);
+    commit(acc);
+  });
+  return { set(v: number) { value = snap(v); render(); }, get value() { return value; } };
+}
+
+// packages/ui/src/cro.ts: a pure draw function; the amplitude already includes the dip and the null position
+export interface ScopeSettings { voltsPerDiv: number; timePerDiv_s: number; coupling: 'AC' | 'DC' }
+export interface ScopeSignal { ac_V: number; dc_V: number; amOn: boolean }
+
+export function drawScope(ctx: CanvasRenderingContext2D, w: number, h: number, sig: ScopeSignal, s: ScopeSettings,
+  t_s: number, frame: number, noise: (i: number) => number, ink = '#1b5e20', grid = 'rgba(128,128,128,.35)') {
+  ctx.clearRect(0, 0, w, h);
+  ctx.strokeStyle = grid; ctx.lineWidth = 1; ctx.beginPath();
+  for (let i = 0; i <= 10; i++) { const x = (i * w) / 10; ctx.moveTo(x, 0); ctx.lineTo(x, h); }
+  for (let j = 0; j <= 8; j++) { const y = (j * h) / 8; ctx.moveTo(0, y); ctx.lineTo(w, y); }
+  ctx.stroke();
+  const mid = h / 2, pxPerV = h / 8 / s.voltsPerDiv, span = 10 * s.timePerDiv_s;
+  const level = (t: number) => {
+    if (!sig.amOn) return s.coupling === 'DC' ? sig.dc_V : 0;           // AC coupling blocks a DC level
+    const v = (((t * 1000) % 1) + 1) % 1 < 0.5 ? sig.ac_V : 0;           // 1 kHz square wave
+    return s.coupling === 'AC' ? v - sig.ac_V / 2 : v;
+  };
+  ctx.strokeStyle = ink; ctx.lineWidth = 2; ctx.beginPath();
+  for (let x = 0; x <= w; x += 2) {
+    const y = mid - (level(t_s + (x / w) * span) + noise(frame * w + x) * 0.002 * s.voltsPerDiv) * pxPerV;
+    x === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+}
+### Accessibility, performance and mobile rules
+Keyboard first. Every knob and vernier is a slider with units in aria-valuetext. Placing a component and bolting a flange have keyboard paths (an Add component menu, then Enter on a flange); dragging is an enhancement, never the only route.
+Readings are announced, not spammed. An aria-live region speaks a meter value only when it settles (change above 2 %) and at most once a second.
+Contrast and colour. Text 4.5:1, graphics 3:1, trace colours from a colour-blind-safe palette, and nothing is encoded by colour alone.
+Touch. Pointer events with pointer capture, touch-action none on knobs, targets of at least 44 px.
+Motion. Under prefers-reduced-motion the CRO shows a held frame with a Run button.
+Frame budget. One requestAnimationFrame loop, redraw only when the signal or the settings changed or the AM trace is live, paused when the tab is hidden. Budget: 4 ms per frame on a mid-range phone.
+Reset. A dialog creates a new Session, offering to keep or change the seed. No page reload.
+## Verification, hints and report
+verify() grades each answer against hidden truth in two bands, and a Monte Carlo of simulated students shows why: the spec's 1.5 % and 2.0 % bands sit about eight times above the scatter of a careful student (0.24 % on fc), so they pass almost everyone and the gold band is what separates good technique from luck.
+### Tolerance bands and truth
+Truth comes from the session, not from the student: fc is exactly c/2a from the geometry, and f and lambda_g are averaged over the bench state at the instants the student recorded minima, so klystron wander is not held against them. Each check has a pass band, the larger of the spec value and the gold band, and a gold band of 3 times the propagated standard uncertainty.
+u_x = \sqrt{\sigma_{min}^2 + (b/\sqrt{3})^2}, \qquad \frac{u(\lambda_g)}{\lambda_g} = \frac{2\sqrt{2}\,u_x}{\lambda_g}, \qquad \frac{u(f_c)}{f_c} = \sqrt{\left(\tfrac{f^2}{f_c^2}\right)^2 u_f^2 + \left(\tfrac{(c/\lambda_g)^2}{f_c^2}\right)^2 u_{\lambda}^2}
+At 9.4 GHz with sigma_min = 0.04 mm (the minimum-location scatter set in config.json), b = 0.02 mm and u_f = 0.07 %, the budget gives u(lambda_g) = 0.26 % and u(fc) = 0.29 %, so the gold band on fc is 0.87 %. A separate arithmetic check compares the student's fc with the value implied by the student's own f and lambda_g, which separates a calculation slip from a measurement error.
+### Monte Carlo: 300 simulated students per row
+A scripted student drives the real Session through the real controls and reads only the noisy meter: it sweeps the repeller for the mode, parks the carriage at the strongest antinode, tunes the plunger, sets the attenuator to 70 % of range, finds the wavemeter dip, then locates nulls and submits. Frequency error is 0.00 ± 0.06 % in every realistic row.
+[TABLE]
+Technique (realistic noise unless stated) | lambda_g error, % (mean ± sd) | fc error, % (mean ± sd) | Pass | Gold
+Ideal profile, equal-reading midpoint | 0.00 ± 0.01 | 0.00 ± 0.01 | 100 % | 100 %
+Lowest reading, same side, 2 nulls | 0.08 ± 0.62 | 0.07 ± 0.63 | 98.7 % | 77.3 %
+Equal-reading midpoint, same side, 2 nulls | 0.00 ± 0.23 | −0.01 ± 0.24 | 100 % | 100 %
+Equal-reading midpoint, same side, 3 nulls | 0.00 ± 0.12 | −0.01 ± 0.15 | 100 % | 100 %
+Equal-reading midpoint, alternating sides | 0.56 ± 0.23 | 0.54 ± 0.24 | 100 % | 80.7 %
+As above with backlash set to 0 | 0.74 ± 0.22 | 0.73 ± 0.25 | 100 % | 50 %
+[/TABLE]
+The 3-null row has 223 of 300 students because the scripted student only scans 40 to 110 mm; the rest found fewer than three nulls. Three findings follow.
+The budget matches the experiment. Predicted u(lambda_g) is 0.26 % against an observed 0.23 %, and u(fc) 0.29 % against 0.24 %, so the budget is slightly conservative and the 3-sigma gold band is safe to publish.
+A null is flat, so "lowest reading" is a poor method. Near a null the detector output grows as the square of the distance, so noise of 0.5 % of full scale moves the apparent minimum by about 0.5 mm. Scatter is 2.7 times wider (0.62 % against 0.23 %), 45 % of those students fire the minimum-misplaced hint, and only 77 % reach gold. The equal-reading midpoint, which the hint teaches, uses the steep flanks instead. Averaging over three nulls halves the scatter again.
+Approach every null from one side. Alternating directions shifts lambda_g by +0.56 % on average and drops the gold rate to 81 %. Setting backlash to zero shows the mechanism is mostly not backlash: backlash accounts for −0.18 % of the shift and the direction-dependent trigger point of a noisy level crossing for +0.74 %. Either way, same-side approach removes it, and the backlash-approach hint fired for all 300 alternating students.
+The Monte Carlo also caught a bug in the first hint set: at f = √2 · fc = 9.27 GHz the correct fc equals c/lambda_g, so the fc-is-guide-frequency hint fired on 56 of 300 correct answers. It now fires only when the fc check has already failed.
+### Hint catalogue
+Every hint names a physical cause. None says "wrong".
+[TABLE]
+Hint code | Fires when
+lambda-g-half | lambda_g is within 3 % of half the truth (spacing used directly)
+lambda-g-double | lambda_g is within 3 % of twice the truth
+lambda-g-shorter-than-lambda0 | the student's own formula has no solution (lambda_g ≤ lambda_0)
+lambda-g-is-lambda0 | lambda_g is within 2 % of the free-space wavelength
+fc-is-guide-frequency | fc failed and sits within 2 % of c/lambda_g
+fc-is-f | fc failed and sits within 2 % of the operating frequency
+units | lambda_g or f is off by 10^3 or 10^6 in either direction
+arithmetic | measurements pass but fc does not follow from the student's own f and lambda_g
+frequency | f is outside its band
+wavemeter-not-detuned | a recorded null had a dip above 0.5 dB: the meter was still absorbing
+backlash-approach | nulls were approached from both directions
+minimum-misplaced | a recorded null is more than 1 mm from every true null
+[/TABLE]
+// packages/engine/src/verify.ts
+import { C0, WaveguideDispersion } from '@lab/core';
+
+export interface Truth { f_Hz: number; lambda0_m: number; lambdaG_m: number; fc_Hz: number; minimaRuler_mm: number[] }
+export interface Submission { f_Hz: number; lambdaG_m: number; fc_Hz: number }
+export interface Tolerances {
+  lambdaG_rel: number; fc_rel: number; frequency_rel: number; goldSigmas: number; minimumPosition_mm: number;
+  uncertainty: { minLocateSigma_mm: number; frequencyReadSigma_rel: number };
+}
+export interface VerifyContext { backlash_mm: number; minima: { x_mm: number; dip_dB: number; approach: number }[] }
+export type Status = 'gold' | 'pass' | 'fail';
+export interface Check { id: 'frequency' | 'lambdaG' | 'fc' | 'arithmetic'; user: number; truth: number; relErr: number; goldBand: number; passBand: number; status: Status }
+export interface Hint { code: string; message: string }
+export interface Budget { uF_rel: number; uLambdaG_rel: number; uFc_rel: number }
+export interface VerifyResult { passed: boolean; grade: Status; checks: Check[]; hints: Hint[]; budget: Budget }
+
+/** GUM budget. lambdaG = 2|d1-d2| so u(lambdaG) = 2*sqrt(2)*u(x); u(x) combines null location and backlash. */
+export function uncertaintyBudget(wg: WaveguideDispersion, f_Hz: number, t: Tolerances, backlash_mm: number, lambdaG_m: number): Budget {
+  const ux = Math.hypot(t.uncertainty.minLocateSigma_mm, backlash_mm / Math.sqrt(3));
+  const uLambdaG_rel = (2 * Math.SQRT2 * ux * 1e-3) / lambdaG_m;
+  const uF_rel = t.uncertainty.frequencyReadSigma_rel;
+  return { uF_rel, uLambdaG_rel, uFc_rel: wg.fcRelUncertainty(f_Hz, uF_rel, uLambdaG_rel) };
+}
+
+const rel = (u: number, t: number) => (u - t) / t;
+const near = (x: number, y: number, tol: number) => Math.abs(x / y - 1) <= tol;
+
+export function verify(sub: Submission, truth: Truth, tol: Tolerances, ctx: VerifyContext, wg: WaveguideDispersion): VerifyResult {
+  const budget = uncertaintyBudget(wg, truth.f_Hz, tol, ctx.backlash_mm, truth.lambdaG_m);
+  const mk = (id: Check['id'], user: number, t: number, uc: number, passRel: number): Check => {
+    const e = Math.abs(rel(user, t)), gold = tol.goldSigmas * uc, pass = Math.max(passRel, gold);
+    return { id, user, truth: t, relErr: rel(user, t), goldBand: gold, passBand: pass, status: e <= gold ? 'gold' : e <= pass ? 'pass' : 'fail' };
+  };
+  const checks: Check[] = [
+    mk('frequency', sub.f_Hz, truth.f_Hz, budget.uF_rel, tol.frequency_rel),
+    mk('lambdaG', sub.lambdaG_m, truth.lambdaG_m, budget.uLambdaG_rel, tol.lambdaG_rel),
+    mk('fc', sub.fc_Hz, truth.fc_Hz, budget.uFc_rel, tol.fc_rel),
+  ];
+  // Arithmetic vs measurement: does the student's fc follow from the student's own f and lambdaG?
+  const own = wg.cutoffFromMeasurement(sub.f_Hz, sub.lambdaG_m);
+  checks.push(own
+    ? { id: 'arithmetic', user: sub.fc_Hz, truth: own.fc_Hz, relErr: rel(sub.fc_Hz, own.fc_Hz), goldBand: 0.002, passBand: 0.005,
+        status: Math.abs(rel(sub.fc_Hz, own.fc_Hz)) <= 0.002 ? 'gold' : Math.abs(rel(sub.fc_Hz, own.fc_Hz)) <= 0.005 ? 'pass' : 'fail' }
+    : { id: 'arithmetic', user: sub.fc_Hz, truth: NaN, relErr: NaN, goldBand: 0.002, passBand: 0.005, status: 'fail' });
+
+  const h: Hint[] = [];
+  const add = (code: string, message: string) => h.push({ code, message });
+  const r = sub.lambdaG_m / truth.lambdaG_m;
+  if (near(r, 0.5, 0.03)) add('lambda-g-half', 'Your lambda_g is half the true value: the spacing between adjacent minima is lambda_g/2, so lambda_g = 2 x spacing.');
+  if (near(r, 2, 0.03)) add('lambda-g-double', 'Your lambda_g is twice the true value: you may have measured across two half-wavelengths and doubled again.');
+  if (own === null) add('lambda-g-shorter-than-lambda0', 'lambda_g came out shorter than the free-space wavelength, which is impossible in a guide, so fc has no solution. Recheck the spacing of the minima.');
+  if (near(sub.lambdaG_m, truth.lambda0_m, 0.02)) add('lambda-g-is-lambda0', 'lambda_g cannot equal the free-space wavelength: inside the guide it is always longer.');
+  const fcFailed = checks[2]!.status === 'fail';
+  if (fcFailed && near(sub.fc_Hz, C0 / sub.lambdaG_m, 0.02)) add('fc-is-guide-frequency', 'That value is c/lambda_g, not the cutoff. Use fc = sqrt(f^2 - (c/lambda_g)^2).');
+  if (fcFailed && near(sub.fc_Hz, sub.f_Hz, 0.02)) add('fc-is-f', 'You reported the operating frequency as the cutoff. The cutoff is lower: it is where lambda_g would become infinite.');
+  if ([1e3, 1e-3, 1e6, 1e-6].some(k => near(sub.lambdaG_m / truth.lambdaG_m, k, 0.05) || near(sub.f_Hz / truth.f_Hz, k, 0.05))) add('units', 'A value is off by a power of ten: check mm against m and GHz against Hz.');
+  if (checks[3]!.status === 'fail' && checks[1]!.status !== 'fail') add('arithmetic', 'Your measurements are fine but your fc does not follow from them. Recheck the formula and the squaring.');
+  if (checks[0]!.status === 'fail') add('frequency', 'Your frequency is off. Read the drum at the centre of the dip, then convert it with the printed chart.');
+  if (ctx.minima.some(m => m.dip_dB > 0.5)) add('wavemeter-not-detuned', 'A minimum was recorded with the frequency meter still tuned to the dip. It absorbs power and lowers the standing wave. Detune it after reading the frequency.');
+  const sides = new Set(ctx.minima.map(m => m.approach).filter(a => a !== 0));
+  if (sides.size > 1) add('backlash-approach', 'You approached the minima from different directions, so thread backlash (about 0.02 mm) adds to your spacing. Approach every minimum from the same side.');
+  const bad = ctx.minima.filter(m => truth.minimaRuler_mm.every(t => Math.abs(m.x_mm - t) > tol.minimumPosition_mm));
+  if (bad.length) add('minimum-misplaced', `${bad.length} recorded minimum position(s) are more than ${tol.minimumPosition_mm} mm from a true null. The null is flat and noisy: note the two carriage positions where the reading is equal on each side and take their midpoint.`);
+
+  const worst: Status = checks.slice(0, 3).some(c => c.status === 'fail') ? 'fail' : checks.slice(0, 3).every(c => c.status === 'gold') ? 'gold' : 'pass';
+  return { passed: worst !== 'fail', grade: worst, checks, hints: h, budget };
+}
+### Dynamic report
+The report replaces the legacy static Experiment7.pdf. It is a pure function of the session, so two students never get the same file, and an instructor can rebuild any report from a seed and a log. A 53-bit hash of the log is printed on the report as an integrity tag (it detects edits, it is not a security feature).
+The model and the CSV export are implemented and tested. PDF rendering is the Phase 4 task: bundle jsPDF locally (MIT, no network), draw the standing-wave plot as vector paths from observations.readings with the theory curve overlaid only after a submission, and name the file with the seed and the hash.
+// packages/engine/src/report.ts
+export function cyrb53(str: string, seed = 0): string {          // 53-bit integrity tag
+  let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
+  for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16).padStart(14, '0');
+}
+export const logHash = (log: SessionEvent[]): string => cyrb53(JSON.stringify(log));
+
+export interface ReportModel {
+  header: { experiment: string; seed: number; profile: string; studentId: string; logHash: string; events: number };
+  bench: { chain: string[] | null; terminal: string | null };
+  observations: { readings: ReadingRecord[]; frequency: FreqRecord[]; minima: MinRecord[] };
+  calculations: { f_Hz: number; lambdaG_m: number; fc_Hz: number; lambda0_m: number; lambdaC_m: number } | null;
+  verification: { grade: string; checks: Check[]; hints: Hint[] } | null;
+}
+export function buildReport(s: Session, studentId: string): ReportModel {      // pure: derived, never typed in
+  const sub = s.submissions.at(-1), top = s.topology;
+  return {
+    header: { experiment: 'cutoff-frequency', seed: s.seed, profile: s.profile, studentId, logHash: logHash(s.log), events: s.log.length },
+    bench: { chain: top.chain, terminal: top.terminal },
+    observations: { readings: s.readings, frequency: s.freq, minima: s.minima },
+    calculations: sub ? { f_Hz: sub.sub.f_Hz, lambdaG_m: sub.sub.lambdaG_m, fc_Hz: sub.sub.fc_Hz, lambda0_m: 299792458 / sub.sub.f_Hz, lambdaC_m: 299792458 / sub.sub.fc_Hz } : null,
+    verification: sub ? { grade: sub.result.grade, checks: sub.result.checks, hints: sub.result.hints } : null,
+  };
+}
+export function toCsv(m: ReportModel): string {
+  const q = (v: string | number) => { const x = String(v); return /[",\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x; };
+  const rows: (string | number)[][] = [
+    ['# experiment', m.header.experiment], ['# seed', m.header.seed], ['# profile', m.header.profile], ['# student', m.header.studentId], ['# log_hash', m.header.logHash], [],
+    ['table', 'x_mm', 'reading_mV', 'dip_dB', 'time_s'],
+    ...m.observations.readings.map(r => ['reading', r.x_mm, +(r.reading_V * 1e3).toFixed(3), '', +r.t.toFixed(2)]),
+    ...m.observations.frequency.map(f => ['frequency', f.drum_mm, +(f.f_user_Hz / 1e9).toFixed(5), +f.dip_dB.toFixed(2), +f.t.toFixed(2)]),
+    ...m.observations.minima.map(n => ['minimum', n.x_mm, +(n.reading_V * 1e3).toFixed(3), +n.dip_dB.toFixed(2), +n.t.toFixed(2)]),
+  ];
+  return rows.map(r => r.map(q).join(',')).join('\n') + '\n';
+}
+## Experiment configuration (config.json)
+One data file defines the experiment: components, wiring rules, every control with its bounds and the outputs it must change, model parameters with provenance, noise profiles, tolerances and tasks. A JSON Schema (config.schema.json) fails the build on a control with an empty affects list, a model without provenance, or a tolerance above 20 %. A second experiment (E2 to E5) is a new file of this shape plus, where needed, a new core model.
+{
+  "$schema": "../../packages/engine/config.schema.json",
+  "schema": "vlab.experiment/1", "id": "cutoff-frequency",
+  "title": "Guide wavelength and cutoff frequency of a rectangular waveguide (reflex klystron slotted-line bench)",
+  "waveguide": {"a_mm": 22.86, "b_mm": 10.16, "designation": "WR-90"},
+
+  "components": [
+    {"id": "klystron", "kind": "klystron", "label": "Klystron mount"},
+    {"id": "isolator", "kind": "isolator", "label": "Isolator"},
+    {"id": "wavemeter", "kind": "wavemeter", "label": "Frequency meter"},
+    {"id": "attenuator", "kind": "attenuator", "label": "Variable attenuator"},
+    {"id": "slotted", "kind": "slotted", "label": "Slotted section"},
+    {"id": "short", "kind": "short", "label": "Movable short"},
+    {"id": "matched", "kind": "matchedLoad", "label": "Matched load"}
+  ],
+
+  "topology": {
+    "required": ["klystron", "isolator", {"anyOrder": ["wavemeter", "attenuator"]}, "slotted"],
+    "terminal": ["short", "matchedLoad"],
+    "why": {
+      "isolator": "The isolator must follow the klystron directly: it stops reflected power pulling the oscillator frequency.",
+      "wavemeter": "The frequency meter sits between the isolator and the slotted section so it can be read without disturbing the load.",
+      "attenuator": "The attenuator sits between the isolator and the slotted section to set the probe power level.",
+      "slotted": "The slotted section must come after the source chain and before the termination.",
+      "terminal": "The waveguide must end in a termination (movable short or matched load)."
+    }
+  },
+
+  "controls": [
+    {"id": "beamV", "component": "klystron", "kind": "knob", "label": "Beam voltage", "unit": "V", "min": 0, "max": 300, "step": 1, "pageStep": 10, "default": 0, "affects": ["oscillating", "freq_Hz", "sourcePower_W", "detectorV_V"]},
+    {"id": "repellerV", "component": "klystron", "kind": "knob", "label": "Repeller voltage", "unit": "V", "min": -250, "max": -10, "step": 0.5, "pageStep": 5, "default": -10, "affects": ["oscillating", "freq_Hz", "sourcePower_W", "detectorV_V"]},
+    {"id": "amOn", "component": "klystron", "kind": "switch", "label": "1 kHz square-wave AM", "default": false, "affects": ["acAmplitude_V", "dcLevel_V"]},
+    {"id": "isolatorReversed", "component": "isolator", "kind": "switch", "label": "Isolator flipped", "default": false, "affects": ["incidentPower_W", "detectorV_V"]},
+    {"id": "wavemeterDrum_mm", "component": "wavemeter", "kind": "drum", "label": "Frequency meter drum", "unit": "mm", "min": 0, "max": 40, "step": 0.01, "pageStep": 0.5, "default": 0, "affects": ["wavemeterT", "dip_dB", "incidentPower_W", "detectorV_V"]},
+    {"id": "attenuatorDial_dB", "component": "attenuator", "kind": "knob", "label": "Attenuation", "unit": "dB", "min": 0, "max": 50, "step": 0.5, "pageStep": 5, "default": 0, "affects": ["incidentPower_W", "detectorV_V"]},
+    {"id": "carriage_mm", "component": "slotted", "kind": "vernier", "label": "Probe carriage", "unit": "mm", "min": 0, "max": 150, "step": 0.01, "pageStep": 1, "default": 0, "affects": ["detectorV_V", "probePower_W"]},
+    {"id": "probeDepth", "component": "slotted", "kind": "knob", "label": "Probe depth", "unit": "", "min": 0, "max": 1, "step": 0.01, "pageStep": 0.1, "default": 0.7, "affects": ["probePower_W", "detectorV_V"]},
+    {"id": "detectorPlunger_mm", "component": "slotted", "kind": "vernier", "label": "Detector plunger", "unit": "mm", "min": 0, "max": 30, "step": 0.01, "pageStep": 1, "default": 0, "affects": ["detectorV_V"]},
+    {"id": "shortPos_mm", "component": "short", "kind": "vernier", "label": "Movable short", "unit": "mm", "min": 0, "max": 60, "step": 0.01, "pageStep": 1, "default": 0, "affects": ["xLoad_mm", "detectorV_V"]}
+  ],
+
+  "models": {
+    "klystron": {"anchor": {"n": 1, "vrMag_V": 205, "v0_V": 300}, "kf_Hz_per_V": 1500000.0, "kPush_Hz_per_V": 200000.0, "pAnchor_W": 0.025, "sigmaAnchor_V": 7.64, "v0Threshold_V": 150, "powerExponent": 2.5, "modeRolloff": 1, "nMax": 5, "provenance": "anchor = IITR reflex-klystron procedure (peak 205 V, edges 197 and 215 V); everything else placeholder"},
+    "wavemeter": {"fLo_Hz": 8200000000.0, "fHi_Hz": 12400000000.0, "drumMax_mm": 40, "curvature": 0.12, "Q_L": 2000, "A_dip": 0.4, "provenance": "placeholder; A_dip 0.4 gives a 2.2 dB dip, inside the spec's 1.5 to 3.0 dB"},
+    "detector": {"K_V_per_W": 1000, "Pc_W": 0.001, "mMin": 0.3, "provenance": "placeholder; calibrate in experiment E2"},
+    "line": {"alpha_NpPerM": 0.0127, "coupling": 0.01, "travel_mm": 150, "loadPlaneBase_mm": 200, "provenance": "alpha = copper WR-90 near 10 GHz, about 0.11 dB/m; others placeholder"},
+    "isolator": {"forwardLoss_dB": 0.5, "reverseIsolation_dB": 40, "provenance": "placeholder"},
+    "attenuator": {"insertionLoss_dB": 0.3, "maxDial_dB": 50, "provenance": "placeholder"}
+  },
+
+  "session": {"frequencyRange_GHz": [8.8, 9.8], "frequencyStep_MHz": 10, "seedFrom": "studentId|timestamp", "matchedLoadGammaBound": 0.03},
+
+  "noise": {
+    "ideal": {"freqWanderRel": 0, "detMultSigma": 0, "detAddSigmaFS": 0, "meterQuantise": false, "backlash_mm": 0, "wavemeterCalBound": 0, "attenuatorCalBound": 0},
+    "realistic": {"freqWanderRel": 0.0002, "detMultSigma": 0.01, "detAddSigmaFS": 0.005, "meterQuantise": true, "backlash_mm": 0.02, "wavemeterCalBound": 0.001, "attenuatorCalBound": 0.02},
+    "common": {"vernier_mm": 0.01, "meterFullScale_V": 0.1, "meterDivisions": 100},
+    "provenance": "spec section 3.2 for wander, detector noise, backlash, vernier; report section 10 for the rest; all placeholders until bench-calibrated"
+  },
+
+  "tolerances": {
+    "lambdaG_rel": 0.015,
+    "fc_rel": 0.02,
+    "goldSigmas": 3,
+    "minimumPosition_mm": 1.0,
+    "uncertainty": {"minLocateSigma_mm": 0.04, "frequencyReadSigma_rel": 0.0007},
+    "frequency_rel": 0.005
+  },
+
+  "tasks": [
+    {"id": "assemble", "title": "Assemble the bench", "stage": "ASSEMBLED"},
+    {"id": "oscillate", "title": "Find a klystron mode", "stage": "SOURCE_OSCILLATING"},
+    {"id": "frequency", "title": "Tune the frequency meter and record f", "stage": "WAVEMETER_TUNED", "minDip_dB": 1.0},
+    {"id": "minima", "title": "Locate successive voltage minima", "stage": "MINIMA_LOCATED", "minRecords": 2, "minSeparation_mm": 5},
+    {"id": "calculate", "title": "Compute lambda_g, lambda_0 and fc", "stage": "CALCULATED_AND_VERIFIED"}
+  ],
+
+  "report": {"sections": ["seed", "bench", "observations", "standingWave", "calculations", "errors", "hints"], "formats": ["pdf", "csv"]}
+}
+## Repository, build and Virtual Labs packaging
+The repository is a small npm-workspaces monorepo. Only one artefact leaves it: a single index.html (28 kB, 11 kB gzipped) that is committed into experiment/simulation/ of a ph3-exp-template checkout. Everything else is development-time.
+lab/
+├─ AGENT.md                      # rules for coding agents (section 9 of this doc)
+├─ package.json                  # scripts: typecheck, test, mc, build, publish:vl, ci
+├─ tsconfig.json  vitest.config.ts  vite.config.ts
+├─ packages/
+│  ├─ core/    src/{constants,prng,waveguide,klystron,wavemeter,slottedline,detector,passives,chain}.ts
+│  │            src/core.test.ts            # 24 tests: golden values, laws, determinism
+│  ├─ engine/  src/{channel,topology,fsm,verify,factory,session,report}.ts
+│  │            src/engine.test.ts          # 31 tests: replay, FSM, verify, schema, no-dead-controls
+│  │            config.schema.json
+│  └─ ui/      index.html  src/{main,knob,cro}.ts
+├─ experiments/
+│  └─ cutoff-frequency/
+│     ├─ config.json                        # components, bounds, affects[], tolerances, tasks
+│     └─ content/                           # aim, theory, procedure, quizzes (written in week 9)
+└─ tools/
+   ├─ publish/publish.mjs                   # guarded copy into the template
+   ├─ montecarlo.ts  student.ts             # virtual student + 300-run Monte Carlo
+   └─ filecheck.mjs  uicheck.mjs  vlcheck2.mjs   # offline, keyboard/CRO and iframe checks
+### Two-stage build
+The spec asks for Node 12 CI. That cannot work for the bundler, and it is also not what the template does: the ph3-exp-template workflow (deployment-script.yml) sets up Node 16 and then runs npm run build-exp inside a clone of ph3-lab-mgmt. That job only wraps static files, so the design keeps the two stages apart.
+[TABLE]
+Stage | Where | Node | What it does
+1. Bundle | This monorepo, CI job ci | 20 or newer | typecheck, tests, Monte Carlo, vite build, then publish:vl into the template checkout
+2. Wrap | Template repo, its own workflow | 16 (as the template pins) | clones ph3-lab-mgmt, runs build-exp, pushes build/ to gh-pages
+[/TABLE]
+Stage 1's output is committed to the template repository, so stage 2 never needs a modern Node and never compiles our TypeScript.
+### What was actually verified
+Real build. The real ph3-lab-mgmt npm run build-exp ran on a copy of the template with our bundle in experiment/simulation/ (run here on Node 22, not on 16) and finished with "Build Complete".
+Only change to our file. The built simulation/index.html differs from ours by one appended tag, <script src="../assets/js/iframeResize.js"></script>. Our bundle must therefore tolerate extra tags after </main>, and it does.
+It renders in the Virtual Labs page. Served over HTTP, simulation.html iframes our page; inside the iframe the slider, the CRO canvas and the bench were present. An earlier check of this timed out only because its wait condition looked for text our UI never prints.
+Our iframe makes no external requests. The only request it issued was the same-origin iframeResize.js. The template's own shell page (simulation.html) does load Bootstrap, SweetAlert, web fonts and an analytics script from CDNs, and tries to register a service worker. That is template code outside this experiment; it is why "zero CDN" is enforced on our bundle and cannot be promised for the host page.
+Offline. The single file also opens from file:// with no network.
+tools/publish/publish.mjs refuses to copy a bundle that has any external URL, any <script src> or remote <link>, or a size over 400 kB (the XML namespace URI is the only allowed http:// string):
+import { readFileSync, mkdirSync, copyFileSync, statSync, existsSync } from 'node:fs';
+import { resolve, join } from 'node:path';
+
+const src = resolve('dist/simulation/index.html');
+const target = process.argv[2];
+if (!target) { console.error('usage: publish.mjs <template-dir>'); process.exit(2); }
+if (!existsSync(src)) { console.error('run `npm run build` first'); process.exit(2); }
+
+const html = readFileSync(src, 'utf8');
+const fail = (m) => { console.error('PUBLISH REFUSED: ' + m); process.exit(1); };
+
+const urls = [...html.matchAll(/https?:\/\/[^\s"'`)<>\\]+/g)].map(m => m[0])
+  .filter(u => !/^https?:\/\/www\.w3\.org\//.test(u));
+if (urls.length) fail('external URLs in bundle: ' + [...new Set(urls)].slice(0, 5).join(', '));
+if (/<script[^>]+src=/i.test(html)) fail('bundle must be a single inlined file');
+if (/<link[^>]+href=["']https?:/i.test(html)) fail('remote link tag');
+const kb = statSync(src).size / 1024;
+if (kb > 400) fail(`bundle is ${kb.toFixed(0)} kB (> 400 kB budget)`);
+
+const out = join(resolve(target), 'experiment', 'simulation');
+mkdirSync(out, { recursive: true });
+copyFileSync(src, join(out, 'index.html'));
+console.log(`published ${kb.toFixed(1)} kB -> ${out}/index.html`);
+As shipped it copies the bundle only. Copying content/*.md to the template's page files (aim.md, theory.md, procedure.md) is a small extension scheduled in week 9.
+### CI sketch (monorepo)
+name: ci
+on: [push, pull_request]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20', cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run mc            # fails if the equal-level pass rate drops below 99 %
+      - run: npm run build
+      - run: node tools/filecheck.mjs   # file:// opens, no network
+      - run: node tools/uicheck.mjs     # keyboard sliders, CRO draws
+      - uses: actions/checkout@v4
+        with: { repository: virtual-labs/ph3-exp-template, path: template }
+      - run: node tools/publish/publish.mjs template
+      - run: git -C template diff --stat
+### Testing strategy
+[TABLE]
+Layer | Tool | What it proves | State now
+Golden values | Vitest | Pozar anchor (9.4 GHz gives 44.51 mm and 6.557 GHz), IITR reflector window | passing, part of 55 tests
+Laws and invariants | Vitest | minima spacing is half of lambda_g, Lorentzian width, detector monotonic, determinism | passing
+No dead controls | Vitest over affects[] | every knob in config changes at least one output | passing
+Schema | Ajv | config.json obeys config.schema.json | passing
+Replay | Vitest | same seed plus same log gives the same report hash | passing
+Monte Carlo | tsx, 300 virtual students per scenario | pass rate and bias of the grader | 100 % pass at 1.5 % and 2.0 % for every equal-level procedure; 98.7 % for the deliberately sloppy argmin procedure, which the CI gate does not cover
+Offline and UI | Playwright | file:// works, keyboard control, CRO draws | scripts pass
+Virtual Labs shell | Playwright | bundle renders in the template iframe | passes
+Visual regression | Playwright pixel-diff | CRO and bench screenshots at three viewports | planned, weeks 9 to 10
+[/TABLE]
+The 55 unit tests are 24 in core and 31 in engine; both packages run in about a second, so they run on every save.
+## 10-week roadmap
+The five phases and ten weeks of the specification are kept. Each phase ends with a gate that is a command, not an opinion: the phase is done when its gate is green.
+[TABLE]
+Weeks | Phase | Core deliverables | Risk and mitigation
+1 | 1. Foundations and physics engine | Monorepo, strict tsconfig, Vitest, CI skeleton. constants, waveguide (WaveguideDispersion) with the Pozar golden test: 9.4 GHz gives lambda_g 44.51 mm and fc 6.557 GHz. | Physics mistakes: golden values come from Pozar before any other code is written; a faculty reviewer signs off the equations in the doc.
+2 |  | prng (mulberry32 plus counter-based gaussianAt), makeDrift, MeasurementChannel with Ideal/Realistic profile and the backlash carriage. Property tests for determinism. | Noise parameters are invented: every model block in config.json carries a provenance note saying what is anchored and what is a placeholder, and placeholders are re-fitted when real bench data exists.
+3 | 2. Bench topology and simulation engine | ReflexKlystron mode curves (beam-voltage dependent centre, width, power), Wavemeter Lorentzian dip, shared Detector law, solveBench. | Over-modelling: a model is added only if some knob or measurement needs it; every extra parameter needs a test.
+4 |  | validateTopology DAG with config-driven order and the swappable wavemeter/attenuator group, loose-flange and reversed-isolator faults, deriveStage FSM, Session event log and replay. | FSM latching bugs: stages are derived from live physics and the log, never stored; replay tests cover reset and undo.
+5 | 3. Interactive UI and instrument rack | SVG bench with snap-to-dock flanges, klystron supply knobs, Knob with keyboard steps, instrument panels bound to Session only. | Dead controls creep back: the no-dead-controls test over affects[] runs in CI.
+6 |  | 60 FPS CRO canvas (1 kHz square wave, amplitude from mode power times wavemeter dip), slotted-line carriage with ruler plus 0.01 mm vernier drum, WCAG AA pass (focus order, contrast, aria-live throttling). | Canvas jank and screen-reader spam: a frame-time budget check in Playwright; live regions announce settled values only.
+7 | 4. Observations, verification and report | Observation table bound to the log, verify() with 1.5 % and 2.0 % tolerances, GUM budget, arithmetic check, the 12-hint catalogue. | Grader too strict or too lenient: the 300-run Monte Carlo gate must keep the pass rate at or above 99 % for the recommended equal-level procedure, and the hint tests must fire on the matching faults.
+8 |  | Report model, CSV export, standing-wave plot, PDF via a locally bundled jsPDF (no CDN), session seed and log hash printed on the report. | PDF library size or licence: measure size against the 400 kB budget; fall back to a print stylesheet plus CSV if it does not fit.
+9 | 5. Virtual Labs packaging, validation and testing | publish.mjs into experiment/simulation/, template build with ph3-lab-mgmt, content pages (aim, theory, procedure, quizzes), Playwright end-to-end flow, iframe test. | Template drift: the template is treated as a reference, not a dependency; the iframe test runs against a fresh checkout every week.
+10 |  | Mobile viewport pass, pixel-diff baselines at three sizes, validation report (golden values, Monte Carlo, bench data if any), demo, hand-over with AGENT.md. | Last-week crunch: weeks 9 and 10 only integrate; any unfinished item is cut in the order below.
+[/TABLE]
+What already exists as tested reference code: the whole physics core and engine (55 passing tests), the bench UI with keyboard sliders and the CRO, the verifier, report model and CSV, the Monte Carlo harness and the publish script. Still open and scheduled above: PDF export through jsPDF, pixel-diff baselines, mobile polish, the Markdown pages and quizzes, and expert review of the noise parameters.
+Descope order if time runs out: pixel-diff baselines, then PDF (keep CSV and a print stylesheet), then the optional second minima method in the UI. The gates are never cut: golden values, no dead controls, offline bundle, replayable report. The source report also plans four further experiments on the same engine; if that programme runs, its own rule applies (drop the patch/dipole experiment first, then the waveguide-discontinuity one) so this experiment ships first.
+## AGENT.md
+Save the block below as AGENT.md in the repository root (and as CLAUDE.md or AGENTS.md if your tooling expects those names). It is written for a coding agent that has never seen the project: commands first, then rules, then the checklist that decides when work is finished.
+# AGENT.md - Slotted-Line Bench Virtual Lab
+
+Experiment: determine guide wavelength (lambda_g) and cutoff frequency (fc) of a WR-90 rectangular
+waveguide on a reflex-klystron slotted-line bench. It ships to Virtual Labs as ONE static file,
+`experiment/simulation/index.html`, inside a ph3-exp-template checkout.
+
+## 1. Commands (run from the repo root)
+
+  npm run typecheck      tsc strict, no emit. Must be clean.
+  npm test               Vitest, all packages (55 tests, about 1 s). Must be green.
+  npm run mc             300 virtual students per scenario. Exits 1 if the recommended (equal-level) procedure passes < 99 %.
+  npm run build          Vite single-file bundle -> dist/simulation/index.html
+  npm run publish:vl -- <template-dir>   guarded copy into <template-dir>/experiment/simulation/
+  npm run ci             typecheck + test + mc + build
+
+Use Node 20 or newer here. Never try to make this repo build on Node 12 or 16: the template's Node 16
+workflow only wraps the committed static file and must never compile our TypeScript.
+
+## 2. Layout and dependency direction
+
+  packages/core     pure physics. Imports nothing from this repo.
+  packages/engine   Session, MeasurementChannel, topology, FSM, verify, report. Imports core only.
+  packages/ui       SVG bench, knobs, CRO canvas. Imports engine and core. The only place with DOM.
+  experiments/cutoff-frequency/config.json   components, controls, bounds, tolerances, tasks.
+  tools/            publish script, virtual student, Monte Carlo, browser checks.
+
+Import only through the aliases @lab/core and @lab/engine. A lower layer must never import an upper
+one. If you need something from above, pass it in as a parameter.
+
+## 3. Non-negotiable rules (each one has a test or a script that enforces it)
+
+ 1. NO LOOKUP TABLES. Every number a student sees (meter, CRO, wavemeter, micrometer) is a closed-form
+    function of knob positions computed by solveBench. No piecewise maps from dial value to output.
+ 2. NO DEAD CONTROLS. Every control in config.json lists `affects`, and a test proves that moving it
+    changes at least one listed output. A knob that does nothing is a bug, not a placeholder.
+ 3. ONE SPA, ONE SESSION. All state lives in a single Session (seed + append-only event log).
+    No localStorage or URL-passed state for physics, no multi-page flow. The UI calls Session methods
+    and renders what Session returns; it never computes physics itself.
+ 4. NO CDN, NO NETWORK. No remote script, stylesheet, font, image or fetch. Dependencies are bundled.
+    `publish.mjs` refuses a bundle with any external URL or `<script src>`.
+ 5. TOLERANCE-BASED CHECKING. Never compare answers as strings. verify() scores each value against
+    ground truth: pass band = max(spec band, 3 x GUM-propagated uncertainty). Spec bands: lambda_g
+    1.5 %, fc 2.0 %. Do not widen or narrow them without a spec change.
+ 6. DYNAMIC REPORT. The report is built from the event log (seed, bench, observations, standing-wave
+    curve, errors, hints). Never ship a pre-baked PDF or static sample numbers.
+ 7. DETERMINISM. Same seed + same event log = same numbers = same report hash. In core and engine:
+    no Math.random, no Date.now, no performance.now, no reading the DOM or environment. Noise comes
+    from gaussianAt(seed, channel, eventId) (counter-based, mulberry32). Drift is a pure function of
+    time that the caller passes in. Backlash state is rebuilt by replaying the log.
+ 8. STAGES ARE DERIVED. deriveStage() computes UNASSEMBLED -> ASSEMBLED -> SOURCE_OSCILLATING ->
+    WAVEMETER_TUNED -> MINIMA_LOCATED -> CALCULATED_AND_VERIFIED from live physics and the log. Never
+    store a stage in a variable that something else can forget to update.
+ 9. FAULTS HAVE PHYSICS. A loose flange gives linkOk=false (no wave). A reversed isolator gives
+    about 40 dB loss. Do not special-case them in the UI.
+10. NO DECORATIVE NUMBERS. If you invent a parameter, put it in config.json with a provenance note
+    saying it is a placeholder. Do not hide constants inside functions.
+
+## 4. Physics rules
+
+- WR-90: a = 22.86 mm, b = 10.16 mm, fc = c / 2a = 6.557 GHz. lambda_g = lambda_0 / sqrt(1 - (fc/f)^2).
+- Cutoff from measurement: fc = sqrt(f^2 - (c / lambda_g)^2). lambda_g = 2 x spacing of adjacent minima.
+- Golden values that must never break: at 9.4 GHz lambda_g = 44.51 mm and fc = 6.557 GHz. IITR klystron
+  anchor: V0 = 300 V, repeller peak at -205 V, window edges at -197 V and -215 V.
+- Detector law is shared by everything that reads power: V = K * P / sqrt(1 + P / Pc).
+- SI units inside core (m, Hz, V, W). Convert only at the UI edge. Name units in identifiers or
+  comments (freq_Hz, lambdaG_m, x_mm).
+- If a test disagrees with the code, decide which is physically right before touching either. Never
+  edit a golden value to make a test pass.
+
+## 5. Config-first workflow
+
+Adding or changing a control, tolerance, task or component:
+  1. Edit experiments/cutoff-frequency/config.json (and packages/engine/config.schema.json if the
+     shape changes). The `$schema` line must keep validating (Ajv test).
+  2. Make sure every name in `affects` is a real BenchOutputs key.
+  3. Implement in engine/core. The UI is generated from config: do not hard-code a knob in main.ts.
+  4. Add or extend tests. Run npm test.
+  5. Keyboard contract for every slider: arrows = step, Shift+arrows = 10 steps, PageUp/PageDown =
+     pageStep, Home/End = min/max. Every control has a label and a value for assistive tech.
+
+## 6. Adding a diagnostic hint
+
+  - Add one entry in verify.ts: a stable `code`, and a message that names the PHYSICAL cause and the
+    fix (what the student did, why the number is wrong), not just "wrong".
+  - Add a test that triggers it and a test that a correct run does NOT trigger it.
+  - Run npm run mc. A correct virtual student must still show hints {} for the standard procedure.
+  - There are 12 hints today; keep codes stable because reports reference them.
+
+## 7. UI rules
+
+- WCAG AA: contrast, visible focus, no information by colour alone, keyboard-only completion of the
+  whole experiment.
+- The CRO canvas redraws only when state or time changes; keep a 60 FPS budget. aria-live regions
+  announce settled values, not every frame.
+- Layout must work at 360 px wide. No horizontal page scroll.
+- The page runs inside an iframe. The template appends a script tag after our markup; do not depend
+  on being the last element, and do not add that script yourself.
+- Bundle size budget: 400 kB. Check `npm run build` output before adding a dependency, and prefer
+  writing 30 lines over adding a library. A PDF library is allowed only when bundled locally.
+
+## 8. Testing rules
+
+- Every bug fix starts with a failing test.
+- core: golden values, laws (minima spacing = lambda_g / 2, Lorentzian width, monotonic detector),
+  determinism. engine: replay, FSM transitions, topology faults, verify bands and hints, schema,
+  no-dead-controls. tools: Monte Carlo and browser checks.
+- Do not weaken, skip or delete a test to get green. If a test is wrong, say why in the commit.
+- Randomised tests use fixed seeds. Never depend on wall-clock time.
+- Before declaring a UI change done, run `node tools/filecheck.mjs` (file:// offline open) and
+  `node tools/uicheck.mjs` (keyboard, CRO). Look at a screenshot; passing code is not proof the
+  page looks right.
+
+## 9. Build and publish
+
+  1. npm run ci
+  2. Check out ph3-exp-template next to this repo.
+  3. npm run publish:vl -- ../ph3-exp-template
+  4. Commit the changed experiment/simulation/index.html in the TEMPLATE repo.
+  5. The template workflow runs ph3-lab-mgmt (Node 16) and publishes build/ to gh-pages.
+
+Only touch experiment/ (and the content pages aim, theory, procedure, quizzes) in the template.
+Never edit ph3-lab-mgmt or the template's own scripts. The template's host page loads CDN assets
+itself; that is outside this repo's control, so enforce "no CDN" on OUR bundle only.
+
+## 10. Style
+
+- TypeScript strict, noUncheckedIndexedAccess and exactOptionalPropertyTypes are on. No new `any`
+  (the few in factory.ts and main.ts are legacy: type them from the schema when you touch them),
+  no non-null assertion without a one-line reason, no `@ts-ignore`.
+- Small pure functions, named exports, no classes in core unless they hold fixed parameters
+  (ReflexKlystron, Wavemeter, SlottedLine, WaveguideDispersion do).
+- Comments say why, not what. Cite the source (Pozar chapter, report section) for any equation.
+- Student-facing text: plain language, SI units written out, no jargon the theory page has not
+  introduced.
+
+## 11. Ask before you do these
+
+  - Changing tolerances, the stage list, the topology order or the 12 hint codes.
+  - Adding a runtime dependency or any network access.
+  - Changing the Session event schema (old logs must still replay, or add a version field).
+  - Deleting or renaming anything under experiments/cutoff-frequency/.
+
+## 12. Definition of Done
+
+  [ ] npm run typecheck is clean and npm test is green.
+  [ ] New behaviour has a test; a bug fix has a regression test.
+  [ ] npm run mc still passes (equal-level procedure >= 99 %) and the correct student gets no hints.
+  [ ] No new lookup table, dead control, CDN reference, Math.random or Date.now in core/engine.
+  [ ] Golden values untouched. New parameters have a provenance note in config.json.
+  [ ] npm run build is under 400 kB and publish.mjs accepts it.
+  [ ] UI changes: keyboard-only walk-through done, screenshot reviewed at 360 px and 1280 px.
+  [ ] Report still regenerates identically from the same seed and log.
+  [ ] Summary of the change says what was verified and what was not.
+If your agent runner loads more than one instruction file, keep this one short at the top level and let it be the single source of truth for the rules above; duplicate rules drift.

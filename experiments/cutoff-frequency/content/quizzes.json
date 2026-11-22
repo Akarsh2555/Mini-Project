@@ -1,0 +1,114 @@
+{
+  "pretest": {
+    "version": 2.0,
+    "questions": [
+      {
+        "question": "For the dominant TE10 mode of a rectangular waveguide of broad wall a, the cutoff wavelength is:",
+        "answers": ["a", "2a", "a/2", "2b"],
+        "correctAnswer": "2a",
+        "difficulty": "beginner",
+        "explanation": "The TE10 cutoff wavelength depends only on the broad wall: lambda_c = 2a, so f_c = c / 2a."
+      },
+      {
+        "question": "Inside a waveguide operating above cutoff, the guide wavelength is:",
+        "answers": [
+          "shorter than the free-space wavelength",
+          "equal to the free-space wavelength",
+          "longer than the free-space wavelength",
+          "independent of frequency"
+        ],
+        "correctAnswer": "longer than the free-space wavelength",
+        "difficulty": "beginner",
+        "explanation": "lambda_g = lambda_0 / sqrt(1 - (f_c/f)^2); the denominator is less than 1, so lambda_g > lambda_0 always."
+      },
+      {
+        "question": "Adjacent voltage minima on a slotted line are separated by:",
+        "answers": ["lambda_g", "lambda_g / 2", "lambda_g / 4", "lambda_0 / 2"],
+        "correctAnswer": "lambda_g / 2",
+        "difficulty": "beginner",
+        "explanation": "The standing-wave pattern repeats every lambda_g/2, which is why lambda_g = 2 x (minima spacing)."
+      },
+      {
+        "question": "Why is an isolator placed immediately after the klystron?",
+        "answers": [
+          "To attenuate the signal to a safe level",
+          "To stop reflected power pulling the oscillator frequency",
+          "To measure the frequency",
+          "To match the detector impedance"
+        ],
+        "correctAnswer": "To stop reflected power pulling the oscillator frequency",
+        "difficulty": "intermediate",
+        "explanation": "A reflex klystron is frequency-pulled by reflections. The isolator passes forward power and absorbs the reverse wave."
+      },
+      {
+        "question": "A reflex klystron oscillates only when the round-trip transit angle in the repeller space equals:",
+        "answers": ["2*pi*n", "2*pi*(n + 1/4)", "2*pi*(n + 3/4)", "pi*n"],
+        "correctAnswer": "2*pi*(n + 3/4)",
+        "difficulty": "intermediate",
+        "explanation": "The returning bunch must arrive at the gap in the decelerating phase, which gives theta = 2*pi*(n + 3/4)."
+      }
+    ]
+  },
+  "posttest": {
+    "version": 2.0,
+    "questions": [
+      {
+        "question": "You measure adjacent minima at 61.20 mm and 83.46 mm. What is lambda_g?",
+        "answers": ["22.26 mm", "44.52 mm", "11.13 mm", "89.04 mm"],
+        "correctAnswer": "44.52 mm",
+        "difficulty": "beginner",
+        "explanation": "The spacing is 22.26 mm, which is lambda_g/2, so lambda_g = 44.52 mm. Forgetting the factor 2 is the most common error in this experiment."
+      },
+      {
+        "question": "With f = 9.4 GHz and lambda_g = 44.51 mm, the cutoff frequency is closest to:",
+        "answers": ["6.56 GHz", "9.40 GHz", "6.74 GHz", "3.28 GHz"],
+        "correctAnswer": "6.56 GHz",
+        "difficulty": "intermediate",
+        "explanation": "f_c = sqrt(f^2 - (c/lambda_g)^2) = sqrt(9.4^2 - 6.736^2) GHz = 6.56 GHz, which matches c/2a for WR-90."
+      },
+      {
+        "question": "Why must the absorption frequency meter be detuned before locating the minima?",
+        "answers": [
+          "It would show the wrong frequency",
+          "At resonance it absorbs power and depresses the standing wave",
+          "It shifts the position of the load plane",
+          "It damages the detector"
+        ],
+        "correctAnswer": "At resonance it absorbs power and depresses the standing wave",
+        "difficulty": "intermediate",
+        "explanation": "The cavity dip removes real power from the guide, so minima recorded while it is tuned are shallower and less reliable."
+      },
+      {
+        "question": "Near a voltage minimum the detector output varies as the square of the distance from the null. The practical consequence is:",
+        "answers": [
+          "The minimum is very sharp and easy to locate",
+          "The minimum is flat, so noise displaces the apparent lowest reading",
+          "The detector saturates",
+          "The frequency reading becomes unstable"
+        ],
+        "correctAnswer": "The minimum is flat, so noise displaces the apparent lowest reading",
+        "difficulty": "advanced",
+        "explanation": "This is why the equal-reading midpoint method is used: it measures on the steep flanks instead of in the flat bottom, cutting the scatter roughly threefold."
+      },
+      {
+        "question": "A 1 % error in the measured frequency produces roughly what error in the cutoff frequency at 9.4 GHz?",
+        "answers": ["0.5 %", "1 %", "2 %", "4 %"],
+        "correctAnswer": "2 %",
+        "difficulty": "advanced",
+        "explanation": "The sensitivity coefficient is f^2/f_c^2 = 2.055 at 9.4 GHz, so frequency errors are amplified roughly twofold in f_c."
+      },
+      {
+        "question": "Why should every minimum be approached from the same direction?",
+        "answers": [
+          "To avoid heating the detector",
+          "Because lead-screw backlash adds a systematic offset on reversal",
+          "Because the klystron drifts",
+          "To keep the probe depth constant"
+        ],
+        "correctAnswer": "Because lead-screw backlash adds a systematic offset on reversal",
+        "difficulty": "intermediate",
+        "explanation": "On reversal the nut takes up the other thread flank, adding about 0.02 mm. Same-side approach cancels it in the difference."
+      }
+    ]
+  }
+}

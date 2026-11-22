@@ -1,0 +1,30 @@
+{
+ "seeds": 2000,
+ "f0_min_GHz": 8.8,
+ "f0_max_GHz": 9.8,
+ "distinct_f0": 101,
+ "off_10MHz_grid": 0,
+ "not_oscillating": 0,
+ "drum_off_dial": 0,
+ "dip_not_2p22dB": 1776,
+ "truth_fc_wrong": 0,
+ "truth_lg_wrong": 0,
+ "minima_spacing_wrong": 0,
+ "wavemeter_cal_max_pct": 0.09984318716451526,
+ "plunger_opt_range_mm": [
+  3.000157835893333,
+  12.998426903039217
+ ],
+ "drum_mm_p0_p50_p100": [
+  5.107665515949616,
+  9.738142947181228,
+  14.228443592563753
+ ],
+ "peak_mV_p0_p50_p100": [
+  343.4446958205548,
+  343.52371130392754,
+  343.5288054889354
+ ],
+ "seeds_over_full_scale_100mV": 2000,
+ "seeds_zero_signal": 0
+}

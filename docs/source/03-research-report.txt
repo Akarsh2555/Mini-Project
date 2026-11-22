@@ -1,0 +1,531 @@
+MINI-PROJECT RESEARCH REPORT
+Gap Analysis and Design of a Reusable, Realistic Virtual Microwave Measurement Lab
+Extending the IIT Roorkee Microwave Engineering Virtual Lab
+Audit of existing experiments  |  Syllabus gap analysis  |  Architecture  |  Simulation models  |  Roadmap
+Team members: [to be filled]
+Project guide: [to be filled]
+Department / Institute: [to be filled]
+Report date: 5 October 2026
+Evidence tags used throughout:  [Verified] = read directly from a source or the cloned code.  [Inferred] = our reading of the evidence.  [Proposal] = our own design.
+Contents
+1. Executive Summary
+2. Scope, Method and Evidence Standard
+3. Audit of the Existing IITR Microwave Virtual Lab
+4. Syllabus Analysis and Gap Analysis
+5. Ranking of Missing Experiments
+6. IITR Virtual Labs Architecture
+7. Reverse Engineering the Reference Experiment
+8. Proposed Architecture
+9. Simulation Methodology and Mathematical Models
+10. Realism and Error Modelling
+11. UI/UX Design
+12. Technology Stack
+13. GitHub and Repository Strategy
+14. Development Roadmap and Timeline
+15. Testing and Validation
+16. Risks and Mitigation
+17. Project Proposal (Synopsis)
+18. Open Items and Immediate Next Steps
+19. Sources
+# 1. Executive Summary
+This report answers one question: what does IIT Roorkee (IITR) already have in its Microwave Engineering Virtual Lab, what is missing, what exactly should we build, how should we build it, and how can the result be contributed back?
+### Key findings
+What exists. The IITR Microwave Engineering Virtual Lab lists 8 experiments, and each has a matching repository in the virtual-labs GitHub organisation. All eight declare their technology as HTML, JavaScript and CSS, with no backend. They concentrate on microwave *components* (tees, directional coupler, circulator, horn antenna) plus the reflex klystron and Gunn diode.
+Quality of what exists. The one experiment read in full (E-plane/H-plane/Magic Tee) does not model any physics. Its millivoltmeter value is a piecewise-constant lookup on the reflector knob angle, the beam-voltage knob has no effect on the reading, there is no noise, no graph generation, and the "Print" button opens a pre-made static PDF. Users have also filed breakage reports against four of the eight experiments (unverified).
+What is missing. Measured against the syllabus supplied by the team, the whole *measurement chain* of Unit 2 has no experiment: slotted-line carriage (VSWR, frequency, impedance), diode detector, attenuators and phase shifters, and waveguide discontinuities (windows, irises, tuning screws). Unit 5 has only a horn antenna; the dipole, monopole and rectangular patch antenna content is not covered.
+What we should build. Five experiments on one shared engine: (1) slotted-line VSWR, frequency and impedance, (2) diode detector characteristics, (3) attenuator and phase-shifter characterisation, (4) waveguide discontinuities and matching, (5) rectangular microstrip patch antenna design with a dipole/monopole module.
+How. A pure-TypeScript physics core with a seeded noise layer, a shared experiment engine and bench UI, bundled by Vite into a static, CDN-free experiment/simulation/ folder that drops into the IITR ph3-exp-template repository structure. All five models are closed-form, so no electromagnetic solver is needed.
+Contribution path. Develop in one monorepo and publish one repository per experiment from the Virtual Labs template. We found no documented process for contributing to the virtual-labs organisation, so the IITR team must be contacted early.
+Important caveats. (1) The syllabus the team supplied is a *theory* syllabus (five units, 42 contact hours) and does not list laboratory experiments. Experiments are therefore mapped to its topics, not to a lab experiment list. (2) We could not read the IITR laboratory-course contents (ECN-354, ECN-530) because the PDFs block automated access; obtain them from the department. (3) We did not enumerate every IITR repository; the GitHub topic page rate-limited us. Section 2 lists everything we could not verify.
+Change from the earlier chat summary. Once the syllabus was available, the ranking changed: cavity-resonator Q, the network analyser and the spectrum analyser dropped because they do not appear in the supplied syllabus, while attenuator/phase-shifter, waveguide discontinuities and the rectangular patch antenna moved up because they are named in Units 2 and 5. Frequency measurement was merged into the slotted-line experiment.
+# 2. Scope, Method and Evidence Standard
+## 2.1 What was done
+Read the IITR Microwave Engineering Virtual Lab site (experiment list, introduction, course alignment, and the theory, procedure and simulation pages of the Tee experiment).
+Located the GitHub repository of each of the 8 experiments and cloned all 8 to inspect them. The E-plane/H-plane/Magic Tee repository was read file by file; the other seven were profiled statically (file counts, sizes, libraries referenced, mathematical calls).
+Read the Virtual Labs template repository (ph3-exp-template), the lab-management/build tool (ph3-lab-mgmt) and its build-process documentation.
+Searched for IITR curriculum documents and compared the team's supplied syllabus with the existing experiments.
+Checked the Virtual Labs bug tracker for user reports against the microwave experiments.
+## 2.2 Evidence tags
+[TABLE]
+Tag | Meaning
+[Verified] | Read directly from an official page, a repository, or the cloned source code.
+[Inferred] | Our reading of verified evidence (for example, two repositories having identical library counts suggests a shared code base).
+[Proposal] | Our own design, scores or recommendation. These are judgements, not facts about IITR.
+[/TABLE]
+
+## 2.3 What we could not verify
+IITR lab-course experiment lists. IITR's UG course ECN-354 *Microwave Laboratory* and PG course ECN-530 *Microwave Lab* (2 credits, 3 practical hours) exist, but the PDFs with their experiment lists are blocked to automated access. Newer PG documents use different codes (ECC-529, ECC-527). The only IITR lab-content text we found is an older syllabus snippet: "study of microwave sources and components; measurement of VSWR, impedance and frequency".
+Other IITR repositories. We found the 8 experiments by searching for their names. We could not enumerate the iitr topic page (HTTP 429), so other microwave-related IITR repositories may exist.
+Behaviour of the six non-reference experiments. They were profiled, not read. We have not run any simulation in a browser, so "works" and "broken" refer to documentation and user reports, not our own testing.
+Other institutes' virtual labs. We did not check whether VSWR, detector or attenuation experiments already exist elsewhere in the Virtual Labs ecosystem. Do this before finalising the project scope.
+The syllabus identity. The page supplied shows five units and 42 hours, but not the course title or code. This report treats it as "the team's syllabus".
+# 3. Audit of the Existing IITR Microwave Virtual Lab
+## 3.1 Inventory of experiments  [Verified]
+The official list (me-iitr.vlabs.ac.in, "List of experiments") has eight experiments. A search snippet earlier showed seven, so the horn-antenna experiment appears to be a recent addition. Live URLs follow https://me-iitr.vlabs.ac.in/exp/<slug>/ and repositories follow https://github.com/virtual-labs/<repo>.
+[TABLE]
+# | Experiment (slug) | GitHub repository | Files / size | Simulation evidence
+1 | Familiarization with Microwave Laboratory Apparatus(microwave-laboratory-apparatus) | exp-microwave-laboratory-apparatus-iitr | 98 / 6.4 MB | Static profile: 5 HTML, 3 JS; SweetAlert and Bootstrap; no graphs or maths found
+2 | Characteristics of Reflex Klystron(reflex-klystron) | exp-reflex-klystron-iitr | 61 / 4.7 MB | Procedure page read: drag-and-drop bench, beam and reflector knobs, CRO waveform and micro-ammeter; square-wave peak at 205 V (edges 197 V and 215 V)
+3 | V-I Characteristics of Gunn Diode(gunn-diode) | exp-gunn-diode-iitr | 56 / 4.1 MB | Static profile: same stack; Plotly referenced once (graph possible, not examined)
+4 | E-plane Tee, H-plane Tee and Magic Tee properties(plane-tee-magic-tee) | exp-e-plane-tee-h-plane-tee-magic-tee-iitr | 142 / 11 MB | Fully read (Section 7). Generated from ph3-exp-template.
+5 | Scattering Parameters of a Circulator(parameters-circulator) | exp-scattering-parameters-circulator-iitr | 71 / 5.0 MB | Static profile: same stack; 2 non-library maths calls (not examined)
+6 | Multi-hole Directional Coupler: coupling and directivity(directional-coupler-measuring) | exp-directional-coupler-measuring-iitr | 62 / 3.2 MB | Static profile: same stack as #5
+7 | Magic Tee properties and S-parameters(scattering-magic-tee) | exp-magic-tee-iitr | 66 / 4.5 MB | Static profile: same stack as #5; overlaps heavily with #4
+8 | Pyramidal Horn Antenna: radiation pattern and gain(pyramidal-horn-antenna) | exp-pyramidal-horn-antenna-iitr | 87 / 5.0 MB | Static profile: same stack; 1 non-library maths call (not examined)
+[/TABLE]
+
+## 3.2 What is common to all eight  [Verified unless noted]
+Every details.json declares the technology as "HTML, JavaScript, CSS". No repository contains backend code, so all eight are fully client-side.
+Experiments 5, 6 and 7 show identical library-reference counts (1015 jsPlumb references and 309 JogDial references each). [Inferred] They were cloned from one code base. Experiment 4 uses the same toolkit.
+The same interaction model recurs: drag components onto a bench, wire them, turn knobs, read a meter, type the reading, click "Add to table".
+Experiments 4 and 7 both cover the Magic Tee, so the lab's coverage is narrower than eight experiments suggest.
+The developer listed on the lab is Prof. R. S. Anand (IITR Electrical Engineering).
+## 3.3 Depth of audit per experiment
+[TABLE]
+# | Depth | What we know | What we do not know
+4 | Full code read | Pages, libraries, knob logic, lookup table, validation, storage, print behaviour, deployment workflow | Behaviour in a live browser
+2 | Procedure + static profile | Procedure steps, instruments, expected values, file and library profile | Internal logic, why users report the beam-voltage knob has no effect
+1, 3, 5, 6, 7, 8 | Static profile only | File counts and sizes, libraries, count of non-library maths calls, repository metadata | Inputs, outputs and calculations in detail; whether they use lookup tables like #4
+[/TABLE]
+
+## 3.4 User-reported issues  [Verified that the reports exist; not reproduced]
+Over roughly the last three weeks (to 5 October 2026), users filed reports in the Virtual Labs bug tracker (bugs-virtual-labs) against four of the eight experiments. The first four were labelled "IITR Unprocessed".
+[TABLE]
+Experiment | Report summary | Issue numbers seen
+Reflex Klystron | Beam Voltage knob does nothing when moved; a second "simulation not working" report followed | #19555 (28 Sep)
+Circulator | Simulation not working (reported twice) | #19253 (21 Sep), 28 Sep
+Horn antenna | Components not placed at the proper place; content not visible | #19312
+Gunn diode | Incorrect content flagged; earlier report that the simulation was not working | #19074
+[/TABLE]
+These are single user reports. They could be browser-specific or user error. They are useful as a signal for the limitations argument but must not be presented to a professor as confirmed defects until reproduced.
+# 4. Syllabus Analysis and Gap Analysis
+## 4.1 The team's syllabus
+The page the team supplied has five units totalling 42 contact hours. It is a theory syllabus: it names components, devices and antennas but not laboratory experiments. The table summarises it.
+[TABLE]
+Unit | Content (summarised) | Contact hours
+Unit 1 | Introduction to RF and microwave communication systems: RF and microwave sub-bands; signal attenuation in different bands; scattering matrix (reflection and transmission coefficients; symmetry, reciprocity, power, zero and unitary properties); planar transmission line: microstrip line, types, comparison and application. | 8
+Unit 2 | Microwave components: waveguide couplings, bends and twists; directional couplers; hybrid couplers; matched load; attenuators and phase shifters; E-plane, H-plane and hybrid tees; hybrid ring; waveguide discontinuities, windows, irises and tuning screws; diode detector; isolators and circulators; tunable detector; slotted-line carriage. | 10
+Unit 3 | Microwave tubes: limitations of conventional active devices at microwave frequencies; velocity modulation; principle, performance and applications of the two-cavity klystron, multi-cavity klystron, reflex klystron, TWT and magnetron; slow-wave structures. | 10
+Unit 4 | Microwave semiconductor devices: PIN diode, tunnel diode, LSA diode, varactor diode, parametric amplifier, Gunn devices, IMPATT and TRAPATT; principles, characteristics and applications. | 8
+Unit 5 | Antennas: introduction; parameters (radiation intensity, directivity, power gain, beamwidth, bandwidth); radiation pattern; Hertzian dipole, half-wave dipole and monopole; microstrip antennas: characteristics, feeding methods, design of a rectangular patch antenna. | 6
+Total |  | 42
+[/TABLE]
+
+Observation. Unit 2 is the practical heart of a microwave bench: it names the slotted-line carriage, the diode and tunable detector, attenuators, phase shifters and waveguide discontinuities. These are the instruments and elements students use to *measure* VSWR, impedance, frequency and attenuation, yet none has its own virtual experiment in the IITR lab.
+## 4.2 Gap table
+Status legend: Implemented (an experiment exists); Implemented, user-reported issues; Partial (appears only as a prop or part of another experiment); Not implemented; Selected (a gap we recommend filling); Potential (a valid gap we do not recommend now). The "Existing experiment" column uses the numbers in Section 3.
+[TABLE]
+Unit | Syllabus topic | Existing experiment | Status | Gap / opportunity
+1 | RF and microwave sub-bands; attenuation in bands | None | Not implemented | Theory content; low experimental value
+1 | Scattering matrix properties (reciprocity, symmetry, unitary) | #5, #7 | Partial | Amplitude-only; no general S-matrix property checker; phase not observable
+1 | Microstrip line: types, comparison, application | None | Potential | Impedance calculator is easy but low priority
+2 | Waveguide couplings, bends, twists | #1 | Partial | Presented as apparatus familiarisation [Inferred from title]
+2 | Directional couplers | #6 | Implemented | Behaviour not examined
+2 | Hybrid couplers | #4, #7 (hybrid tee) | Partial | No 3 dB hybrid-coupler experiment
+2 | Matched load | Prop in #1–#8 | Partial | Never used to teach match vs mismatch
+2 | Attenuators and phase shifters | None | Selected (E3) | Calibration, dial error, phase vs angle
+2 | E-plane, H-plane and hybrid tees | #4, #7 | Implemented (duplicated) | Lookup-table behaviour; phase not shown
+2 | Hybrid ring | None | Potential | S-matrix of a rat-race ring
+2 | Waveguide discontinuities, windows, irises, tuning screws | None | Selected (E4) | Susceptance, VSWR, matching with a screw
+2 | Diode detector; tunable detector | Prop only | Selected (E2) | Square-law region, sensitivity, tuning
+2 | Isolators and circulators | #5 (circulator) | Partial | No dedicated isolator experiment
+2 | Slotted-line carriage | None | Selected (E1) | VSWR, λg, frequency, impedance
+3 | Reflex klystron | #2 | Implemented, user-reported issues | Source model not shared with #4 (205 V vs 180–185 V peak)
+3 | Velocity modulation, two-cavity and multi-cavity klystron, TWT, magnetron | None | Potential | Applegate diagram visualisation
+4 | Gunn devices | #3 | Implemented, user-reported issues | Not examined in depth
+4 | PIN, tunnel, LSA, varactor, IMPATT, TRAPATT, parametric amplifier | None | Potential | PIN-diode switch/attenuator is the most practical
+5 | Antenna parameters, radiation pattern | #8 (horn) | Implemented, user-reported issues | Only a horn; no analytic-pattern experiment
+5 | Hertzian dipole, half-wave dipole, monopole | None | Selected (E5, module) | Closed-form patterns and directivity
+5 | Microstrip antennas; rectangular patch design | None | Selected (E5) | Design equations, resonance, pattern, bandwidth
+[/TABLE]
+
+We found no experiment that is "listed but unavailable". The failures we found are "listed and reported not working" cases (Section 3.4).
+Not yet checked. Topics typically taught in microwave labs but absent from this syllabus (cavity resonator Q, network analyser, spectrum analyser, dielectric constant) cannot be ranked against it. If the IITR laboratory courses ECN-354 or ECN-530 include them, the ranking in Section 5 should be revisited.
+# 5. Ranking of Missing Experiments  [Proposal]
+Each candidate was scored from 1 to 10 against: educational importance, alignment with the syllabus, simulation difficulty, availability of mathematical models, ability to be genuinely interactive, visualisation potential, undergraduate feasibility, similarity to real laboratory equipment, ability to generate meaningful data, and potential for expansion. The scores are our judgement, not a computed formula. Difficulty is scored 10 = hardest. Priority weights syllabus fit, educational value and feasibility first, and reuse of shared components second.
+[TABLE]
+Rank | Candidate experiment | Syllabus link | Edu. value | Difficulty | Sim. potential | Priority
+1 | Slotted-line VSWR, frequency (λg) and impedance | Unit 2: slotted line, tunable detector | 10 | 6 | 9 | 9.4
+2 | Diode detector characteristics | Unit 2: diode detector, tunable detector | 8 | 3 | 9 | 8.5
+3 | Attenuator and phase-shifter characterisation | Unit 2: attenuators and phase shifters | 8 | 4 | 9 | 8.4
+4 | Waveguide discontinuities (iris, window, tuning screw) and matching | Unit 2: discontinuities, irises, tuning screws | 8 | 6 | 8 | 7.9
+5 | Rectangular microstrip patch antenna design and pattern (with dipole/monopole module) | Unit 5: dipole, monopole, patch design | 8 | 6 | 8 | 7.8
+6 | Half-wave dipole / monopole pattern (folded into #5) | Unit 5 | 7 | 3 | 9 | 7.3
+7 | Hybrid ring (rat-race) S-matrix | Units 1, 2 | 7 | 5 | 8 | 6.6
+8 | Klystron velocity modulation (Applegate diagram) | Unit 3 | 7 | 6 | 7 | 6.2
+9 | Microstrip line impedance | Unit 1 | 6 | 3 | 9 | 6.0
+10 | PIN-diode switch / attenuator | Unit 4 | 6 | 5 | 7 | 5.5
+11 | Cavity resonator Q-factor | Not in supplied syllabus | 7 | 5 | 8 | 5.0
+12 | Network / spectrum analyser | Not in supplied syllabus | 8 | 8 | 6 | 4.5
+[/TABLE]
+
+## 5.1 Recommended set
+We recommend ranks 1–5 (shaded). Rank 6 is built as a module inside experiment 5. The recommendation is staged so the project survives schedule slips:
+Core (must deliver): E1 slotted line, E2 detector, E3 attenuator and phase shifter. They share one bench (source, isolator, attenuator, wavemeter, slotted line, detector) and one physics core.
+Stretch: E4 waveguide discontinuities reuses the slotted-line instrument. E5 introduces a separate antenna model, so it is the first to drop if time is short.
+Why not the rest: the lower-ranked items either duplicate existing coverage (klystron, Gunn), have low experimental value (sub-bands), or are not in the syllabus.
+Check before committing. Confirm with the department that these topics are taught in the lab course that the project targets, and check other virtual labs for existing slotted-line or detector experiments.
+# 6. IITR Virtual Labs Architecture  [Verified]
+## 6.1 Repository scaffold
+Each IITR experiment is a repository created from the Virtual Labs template virtual-labs/ph3-exp-template. The E-plane/H-plane/Magic Tee repository is stated to be generated from that template. The scaffold is:
+[TABLE]
+Path | Purpose
+.github/workflows/deployment-script.yml | GitHub Action that builds and publishes the experiment when code is pushed to the testing branch
+.github/labels.yml, ISSUE_TEMPLATE/ | Labels and review-request issue templates
+experiment/aim.md, theory.md, procedure.md, references.md, contributors.md | Markdown content for the matching published pages (with optional KaTeX maths)
+experiment/pretest.json, posttest.json | Quiz questions in JSON, rendered by the build tool
+experiment/experiment-name.md, details.json | Experiment title and metadata (including the declared technology)
+experiment/images/ | Figures used by the Markdown pages
+experiment/simulation/index.html, css/, js/, images/ | The simulation: a static web page and its assets, embedded in an iframe
+pedagogy/, storyboard/ | In the template; absent from the cloned Tee repository
+experiment-descriptor.json (optional) | Overrides the default unit/page structure; a default descriptor is used otherwise
+[/TABLE]
+
+## 6.2 Build and deployment
+A GitHub Action clones virtual-labs/ph3-lab-mgmt, runs npm run build-exp (Node 12), and force-pushes the output to an orphan gh-pages branch.
+The result is served at https://virtual-labs.github.io/<repo>/ and at https://<lab-code>.vlabs.ac.in/exp/....
+The build documentation defines unit types (lu, task, aim) and content types (text/Markdown, video, assessment JSON, simulation). A simulation is embedded in an iframe, and one simulation is allowed per task page.
+## 6.3 Lifecycle: verified against the published pages
+The assumed lifecycle (Introduction, Theory, Objective, Procedure, Simulation, Observation, Calculations, Result, Quiz) is not what the published site shows. The pages are Aim, Theory, Pretest, Procedure, Simulation, Posttest, References, Contributors, Feedback. There are no separate Observation, Calculation or Result pages: those live inside the simulation, if at all.
+
+Figure 1. IITR experiment authoring, deployment, student page flow and in-simulation flow.
+## 6.4 Technology stack seen across the eight repositories
+[TABLE]
+Concern | What the repositories use
+Frontend | Plain HTML, CSS and JavaScript (declared in every details.json)
+Libraries | jQuery and jQuery UI, Knockout, sevenSeg, JogDial (rotary knobs), jsPlumb (wiring), SweetAlert2 (dialogs), Bootstrap, amCharts 4 (gauge); Plotly referenced once in #3
+Simulation engine | None as such: behaviour is hand-written per page (Section 7)
+Charting | amCharts gauge for the meter in #4; graph use elsewhere not examined
+Backend / data storage | None. State between pages via localStorage
+Hosting / build | GitHub Pages via ph3-lab-mgmt; mirrored on *.vlabs.ac.in
+Client-side only? | Yes, but #4 loads about 80 libraries from CDNs, so it needs internet access
+[/TABLE]
+# 7. Reverse Engineering the Reference Experiment  [Verified]
+Reference: virtual-labs/exp-e-plane-tee-h-plane-tee-magic-tee-iitr (Experiment 4). We cloned the repository and read it file by file, as well as the published Aim, Theory, Procedure and Simulation pages. The repository has 142 files and about 11 MB under experiment/.
+## 7.1 Page and file structure
+Entry point: experiment/simulation/index.html is the first task. Eleven chained pages (index, index2, index3, task9 to task16) each hold one bench set-up, with one CSS file and one JogDial/demo script variant per page.
+What the student does: drag a reflex-klystron source, tees, attenuators and a millivoltmeter onto a bench; wire them; turn the beam-voltage and reflector-voltage knobs (maximum output near 180–185 V reflector voltage); type the millivoltmeter reading; click "Add to table"; finally click "Print".
+Quiz: pretest.json and posttest.json are rendered by the Virtual Labs build tool, not by the simulation.
+UI architecture: jQuery/jQuery UI for drag and drop, Knockout for bindings, JogDial for knobs, jsPlumb for wires, SweetAlert2 for messages, a Bootstrap carousel for hints, an amCharts gauge for the meter.
+## 7.2 The "simulation" is a lookup table
+In jogDial0.js the millivoltmeter value is a piecewise-constant function of the reflector knob value:
+[TABLE]
+Reflector knob value (V) | Meter reading (mV)
+118 – 130 | 50
+131 – 160 | 160
+161 – 180 | 120
+181 – 185 | 200
+186 – 231 | 50
+232 – 270 | 140
+Anything else | 0
+[/TABLE]
+
+
+Figure 2. Meter reading versus reflector knob value in the reference experiment (drawn from the table above).
+## 7.3 Limitations of the reference implementation
+[TABLE]
+Limitation | Evidence | Our improvement
+No physical model | Meter value is a lookup on knob angle. No trigonometry, exponentials, or randomness in the experiment's own code | Closed-form physics core (Section 9)
+Controls with no effect | Beam voltage never changes the reading; Frequency and Amplitude dials are locked (min equals max); a 9.4 GHz value sits in a hidden input and is never used | Every control changes the model
+Exact-match validation, partly buggy | Student must type exactly 200; later checks use hard-coded pairs such as b==200 && v2==90; a range guard (b>=170 || b<=180) is always true (OR instead of AND) | Check answers against the instrument's true value within its uncertainty
+Not student-specific | "Print" opens a pre-made PDF (images/Experiment7.pdf), not the student's table | Generate the report from the student's own data
+Fragile state | 97 localStorage references passing values between pages (keys such as Beam, Reflector, V1) | One session object in the engine
+Physics not observable | Theory page states S13 = −S23 (180° phase), but the simulation shows amplitude only | Model and display phase where the theory depends on it
+Inconsistent source model | Tee procedure puts the maximum at 180–185 V; klystron procedure at 205 V [Inferred from procedure texts] | One shared source model
+Duplicated code, CDN dependence | Per-page copies of near-identical scripts; leftover library demo code (demo.js); about 80 CDN references | One engine; bundle all dependencies locally
+Weak accessibility | Mouse-only drag and knobs; reset reloads the page; 1.2 MB PDF and 2 MB PPTX shipped in simulation/ | Click-to-place with drag fallback; keyboard-operable controls; proper reset
+[/TABLE]
+# 8. Proposed Architecture  [Proposal]
+The Virtual Labs build requires only a static simulation/index.html with its assets, embedded in an iframe. That leaves us free to use modern tooling and ship a bundle. The framework is layered so that an experiment is mostly configuration:
+
+Figure 3. Proposed layered architecture for the new experiments.
+[TABLE]
+Layer | Responsibility
+Experiment definitions | JSON configuration (parts, allowed wiring graph, tasks, parameter ranges, model parameters), theory.md, quiz.json. A new experiment adds files here and, if needed, a model.
+UI layer | SVG or Canvas bench, instrument widgets (VSWR meter, wavemeter, micrometer, power meter), plots (standing wave, log-log, polar, Smith chart), observation table, report generator.
+Experiment engine | Task state machine; connection checker; MeasurementChannel that adds noise and quantisation; answer checker with uncertainty bands; reset; session seed.
+Physics core | Pure TypeScript with no DOM access, so it is unit-testable: waveguide, standing wave and Γ–Z–S conversions, detector, attenuator and phase shifter, waveguide discontinuity, patch and dipole models.
+Noise / PRNG | Seeded random generator so that a student's session is reproducible for grading but differs between students.
+Build | Vite builds a static, CDN-free bundle into experiment/simulation/ of a template-based repository.
+[/TABLE]
+
+## 8.1 Example experiment configuration
+An illustrative shape for the slotted-line experiment (field names are a proposal):
+{
+  "id": "slotted-line-vswr",
+  "waveguide": { "a_mm": 22.86, "b_mm": 10.16 },
+  "parts": ["source", "isolator", "attenuator", "wavemeter", "slottedLine", "load"],
+  "wiring": [["source","isolator"], ["isolator","attenuator"], ["attenuator","wavemeter"],
+              ["wavemeter","slottedLine"], ["slottedLine","load"]],
+  "loads": [ {"name":"matched", "gamma":[0,0]}, {"name":"short", "gamma":[-1,0]},
+              {"name":"unknown", "randomise":{"S":[1.5,4.0]}} ],
+  "tasks": [ "assemble", "tuneFrequency", "measureMinima", "computeVSWR", "computeZL" ],
+  "noise": { "profile": "realistic" }
+}
+
+## 8.2 Design principles
+Separate model from view. The physics core knows nothing about the page, so it can be tested and reused by every experiment.
+Every control changes the model. No decorative knobs.
+Check, don't match. The checker compares the student's computed value to the hidden true value within the instrument's uncertainty.
+One session object. Replaces localStorage passing between pages.
+No external network. All libraries bundled; the experiment works offline.
+Output stays template-compatible. The bundle drops into experiment/simulation/ so the standard IITR build and deployment still work.
+# 9. Simulation Methodology and Mathematical Models  [Proposal]
+## 9.1 Choice of approach
+[TABLE]
+Approach | Description | Verdict for this project
+A. Mathematical | Inputs → equations → graph or number | Necessary, but gives "perfect textbook" values on its own
+B. Physics-based numerical (full-wave) | Geometry/material → numerical EM solve → fields | Not justified: expensive, and every quantity needed here has an analytic form
+C. Experimental dataset | Replay realistic laboratory measurements | Valuable for calibration if bench data can be obtained; cannot respond to arbitrary student inputs
+D. Hybrid (chosen) | Analytic model + realistic instrument behaviour + visualisation | Used for all five experiments
+[/TABLE]
+
+Common constants for the X-band examples: WR-90 waveguide, a = 22.86 mm, b = 10.16 mm, cutoff frequency fc = c/(2a) = 6.557 GHz. At 9.4 GHz, λ0 = 31.89 mm and λg = 44.51 mm (computed from the formulas below).
+## 9.2 E1: Slotted-line VSWR, frequency and impedance
+Syllabus link: Unit 2 (slotted-line carriage, tunable detector, matched load).
+Student actions: assemble source, isolator, variable attenuator, wavemeter, slotted line and load; set the source and tune the wavemeter to its dip; move the probe along the slotted line and tune the detector; locate successive minima with the micrometer; swap matched, short and unknown loads; use the double-minimum method when VSWR is high; compute impedance and mark it on a Smith chart.
+Virtual instruments: fixed-frequency source with power control, isolator, variable attenuator, cavity wavemeter, slotted line with probe carriage and micrometer, tunable detector, VSWR meter, set of loads.
+Governing equations:
+λc = 2a,    λg = λ0 / sqrt(1 − (λ0/λc)2),    f = c sqrt((1/λg)2 + (1/λc)2)
+Γ = (ZL − Z0) / (ZL + Z0),    S = (1 + |Γ|) / (1 − |Γ|)
+|V(d)| = Vi |1 + Γ e−j2βd|,    β = 2π/λg
+λg = 2 × (spacing of adjacent minima)
+zL = (1 − jS tan βdmin) / (S − j tan βdmin)
+High VSWR (double-minimum):  S ≈ λg / (π (d2 − d1))
+Return loss = −20 log10|Γ|,    Mismatch loss = −10 log10(1 − |Γ|2)
+Here d is the distance from the load, dmin is the distance from the load to the first voltage minimum, and d1, d2 are the positions where the detected power is twice its minimum.
+
+Figure 4. Standing-wave patterns for four loads, computed from |1 + Γe^{−j2βd}|.
+Outputs: standing-wave plot, VSWR, |Γ| and phase, return loss, load impedance, Smith-chart point, frequency from λg.
+Assumptions: lossless line; TE10 mode only; probe does not disturb the field; single frequency. Validation: S = 2 gives |Γ| = 1/3, return loss 9.54 dB and mismatch loss 0.51 dB; a short circuit gives minima spaced λg/2.
+## 9.3 E2: Diode detector characteristics
+Syllabus link: Unit 2 (diode detector, tunable detector).
+Student actions: connect source, attenuator and detector; step the attenuator and record the detector output; tune the detector plunger for maximum output; plot output against power on log-log axes; identify the square-law region and the exponent n.
+Model: a smooth blend between the two known regimes: output proportional to power at low level (square law) and proportional to the square root of power at high level (linear detection). This is an assumed functional form, not a derivation. K and Pc are placeholders to be calibrated from a detector datasheet or bench data.
+Vout = K P / sqrt(1 + P/Pc),    P = P0 · 10−A/10
+n(P) = d ln V / d ln P = 1 − (P/Pc) / (2(1 + P/Pc))
+Local exponent n tends to 1 at low power and to 1/2 at high power. A tuning plunger multiplies the delivered power by a mismatch factor (1 − |Γd|2) that peaks at the correct plunger position.
+Outputs: log-log plot, fitted exponent, square-law range, sensitivity (mV per mW). Reuse: the same detector model feeds the VSWR meter in E1.
+## 9.4 E3: Attenuator and phase-shifter characterisation
+Syllabus link: Unit 2 (attenuators and phase shifters).
+Student actions: calibrate a precision rotary-vane attenuator against a power meter or the calibrated detector; compare the dial reading with the measured attenuation; set a rotary-vane phase shifter at several angles and measure the phase change from the shift of a standing-wave minimum on the slotted line.
+A(dB) = A0 − 40 log10(cos θ),    Δφ = 2θ
+Δφ (degrees) = 360° × Δd / λg
+The first equation is the cos2θ power law of a rotary-vane attenuator (θ is the vane angle, A0 the insertion loss). The second is the standard rotary-vane phase-shifter relation. The third converts the shift Δd of a standing-wave minimum into phase for a phase shifter placed between the slotted line and a short circuit (the signal crosses the shifter twice, so the sign convention must be fixed during implementation). Add a leakage floor so that attenuation saturates near 90° (placeholder, about 60–70 dB).
+Outputs: calibration curve, dial error against reading, linearity; phase against angle with residuals.
+## 9.5 E4: Waveguide discontinuities and matching
+Syllabus link: Unit 2 (waveguide discontinuities, windows, irises, tuning screws).
+Student actions: insert an inductive or capacitive iris of chosen opening; measure the resulting VSWR and the shift of the minimum with the slotted line; decide whether the discontinuity is inductive or capacitive; use a tuning screw to match a mismatched load by minimising VSWR.
+Model: a thin iris is a shunt susceptance. Approximate normalised susceptances for small apertures (to be checked against Pozar or Marcuvitz before use):
+bind ≈ −(λg/a) cot2(πd / 2a),    bcap ≈ (4b/λg) ln csc(πd / 2b)
+Γ = −jb / (2 + jb),    |Γ|2 = b2 / (4 + b2),    S = (1 + |Γ|) / (1 − |Γ|)
+For a tuning screw, take the susceptance as bs(h) ≈ k h2 (an assumed small-insertion law with k to be calibrated). Matching a purely susceptive mismatch requires the total susceptance to be zero. Golden checks: b = 1 gives |Γ| = 0.447 and S = 2.618; b = 2 gives |Γ| = 0.707 and S = 5.83.
+Outputs: VSWR, minimum shift, Smith-chart path along a constant-conductance circle, a pass/fail match indicator. Reuse: the E1 slotted-line instrument.
+## 9.6 E5: Rectangular microstrip patch antenna design and pattern
+Syllabus link: Unit 5 (antenna parameters, radiation pattern, dipole and monopole, microstrip antennas, patch design).
+Student actions: choose centre frequency, substrate permittivity and thickness; obtain the patch width and length from the design equations; view predicted return loss against frequency and the E-plane and H-plane patterns; vary the substrate to see the size and bandwidth trade-off; compare against dipole and monopole patterns.
+Design equations (standard transmission-line model, Balanis):
+W = (c / 2f0) sqrt(2 / (εr + 1))
+εeff = (εr + 1)/2 + ((εr − 1)/2)(1 + 12h/W)−1/2
+ΔL = 0.412 h (εeff + 0.3)(W/h + 0.264) / ((εeff − 0.258)(W/h + 0.8))
+L = c / (2 f0 sqrtεeff) − 2ΔL
+Worked example computed by our script: f0 = 2.4 GHz, εr = 4.4, h = 1.6 mm gives W ≈ 38.0 mm, εeff ≈ 4.09, ΔL ≈ 0.74 mm and L ≈ 29.4 mm. For an inset feed the input resistance varies as Rin(y0) = Rin(0) cos2(πy0/L). The E-plane pattern uses the two-slot array factor cos((k0Leff/2) sinθ) with the slot element pattern, to be implemented and checked against published patterns.
+Dipole and monopole module:
+F(θ) = cos((π/2) cosθ) / sinθ  (half-wave dipole, θ from the dipole axis)
+The half-wave dipole has directivity 1.64 (2.15 dBi); we confirmed this by numerically integrating the pattern. A quarter-wave monopole over a ground plane has the same pattern in the upper half-space and twice the directivity, 3.28 (5.15 dBi).
+
+Figure 5. Half-wave dipole power pattern (computed).
+# 10. Realism and Error Modelling  [Proposal]
+The goal is to stop students receiving perfect textbook values every time, without making the experiment complicated. One wrapper, the MeasurementChannel, sits between every model output and every instrument display:
+reading = quantise( calibration_offset + true_value + noise )
+Each instrument declares its own parameters, so adding realism to a new instrument is a few lines of configuration.
+[TABLE]
+Error source | Applied to | Placeholder magnitude | Implementation
+Frequency drift | Source | ±(0.01–0.05)% slow wander | Low-order random walk per session
+Power fluctuation | Detector reading | ±1–2% | Multiplicative Gaussian noise
+Detector noise | Detector, VSWR meter | About 0.5% of full scale | Additive Gaussian noise
+Meter quantisation | VSWR meter, voltmeter, micrometer | One scale division; 0.01 mm | Round to instrument resolution
+Probe backlash | Slotted-line carriage | About ±0.02 mm | Offset applied on direction reversal
+Calibration error | Attenuator dial, wavemeter | ±0.1–0.5 dB; ±0.1% | Fixed per-session offset from the seed
+Component tolerance | Loads, irises, screws | ±1–3% of nominal | Per-session perturbation of parameters
+Rounding in answers | Student calculations | Instrument uncertainty | Checker accepts a tolerance band, not an exact value
+[/TABLE]
+
+Placeholders: all magnitudes above are our placeholders until calibrated against a real bench session. Label them as such in the code and documentation.
+Reproducibility: derive a session seed from the student ID or a start time; use a seeded generator (for example mulberry32). An instructor can regenerate any student's data for grading.
+Simplicity: one "Ideal / Realistic" switch. Ideal mode helps students check the theory first; Realistic mode adds the channel.
+# 11. UI/UX Design  [Proposal]
+We recommend adapting, rather than copying, the left/centre/right layout: permanent text on the left wastes space on small screens.
+[TABLE]
+Region | Content
+Top toolbar | Task progress, Ideal/Realistic switch, session seed, Reset, Help
+Centre | SVG bench. Click-to-place components with a drag fallback; wiring; animated signal path
+Right | Collapsible instrument rack: VSWR meter, wavemeter, micrometer, power meter, attenuator dial
+Left | Theory and procedure drawer that opens on demand
+Bottom | Tabs: Observations (editable table), Graph, Calculations, Report
+[/TABLE]
+
+User flow: assemble, tune, measure, record, calculate, check, download report.
+Errors: give specific connection hints ("the attenuator output is not connected to the wavemeter"), not a generic "wrong".
+Reset: a proper in-app reset that offers to keep or change the seed.
+Accessibility: keyboard-operable knobs with ARIA labels; live-region announcements for meter readings; colour-blind-safe plots; units on every axis.
+Mobile: stack the layout with the bench on top; use pointer events; touch targets of at least 44 px.
+Report: a "Download my report" button built from the student's own readings and calculations.
+# 12. Technology Stack  [Proposal]
+[TABLE]
+Option | Complexity | Performance | Deployment | Maintainability | Fit with Virtual Labs / physics
+1. HTML + CSS + JS | Low | Good | Native static | Weak at scale; repeats today's duplication | Native fit; no type safety for physics code
+2. React + JS | Medium | Good | Static bundle | Better | Heavy for one iframe
+3. TypeScript + Vite (chosen), light UI | Medium | Good | Static bundle | Strong: typed, testable | Fits the iframe model; physics core is testable
+4. FastAPI + React | High | Network-bound | Needs a server | More moving parts | Breaks static hosting; none of the 8 have a backend
+5. WebAssembly | High | Excellent | Static bundle | Harder toolchain | Unnecessary: the maths is trivial
+[/TABLE]
+
+Recommendation: TypeScript with Vite, a vanilla or Preact UI, SVG/Canvas rendering, and Vitest for tests, with Playwright for UI smoke tests. Bundle everything locally with no CDN, and output into experiment/simulation/. This matches the Virtual Labs requirement (a static page in an iframe) while fixing the duplication, CDN dependence and untestable logic of the current experiments.
+# 13. GitHub and Repository Strategy  [Proposal]
+[TABLE]
+Option | Advantages | Disadvantages
+Independent repositories, IITR style | Exactly matches the Virtual Labs deployment workflow | Shared code gets copied; fixes must be repeated
+One monorepo only | Easy sharing and refactoring | Not the unit the IITR build and deployment expect
+Monorepo + published repo per experiment (chosen) | Shared code in one place; each experiment still ships in the template structure | Needs a small publish script
+[/TABLE]
+
+microwave-virtual-lab/
+  packages/
+    core/            # physics, noise, instruments (TypeScript, tested)
+    ui/              # bench, instrument widgets, plots, tables, report
+  experiments/
+    slotted-line/    # config.json, theory.md, quiz.json
+    detector/
+    attenuator-phase/
+    waveguide-discontinuity/
+    patch-antenna/
+  tools/publish/     # build each experiment -> experiment/simulation/ of a template repo
+  docs/
+  README.md
+
+Each published repository is created from ph3-exp-template, and the publish script copies the build into its experiment/simulation/ folder and the Markdown and JSON into the standard files. We found no documented process for contributing to the virtual-labs organisation, so agree the route (fork, transfer, or hosting under the IITR team) with Prof. Anand's team early.
+# 14. Development Roadmap and Timeline  [Proposal]
+## 14.1 Phases
+[TABLE]
+Phase | Content
+1. Research | Audit existing experiments, study repositories and curriculum, identify gaps (this report)
+2. Architecture | Common framework, simulation model, UI architecture, data model
+3. Prototype | Build ONE experiment completely (E1) as the reference implementation
+4. Framework | Extract reusable components from E1
+5. Additional experiments | E2 to E5 on the shared engine
+6. Validation | Compare with textbook results, analytic calculations, published data and any real bench data
+7. Testing | Mathematical correctness, UI, edge cases, responsiveness, reset, observation calculations, randomisation, reproducibility
+8. Deployment | Package into template repositories; agree contribution route with the IITR team
+[/TABLE]
+
+## 14.2 Ten-week timeline
+[TABLE]
+Week | Work | Deliverable
+1 | Obtain ECN-354 / ECN-530 syllabi; contact the IITR team; check other virtual labs for duplicates; set up the monorepo | Confirmed scope
+2 | Physics core (waveguide, standing wave, Γ–Z–S), PRNG and noise; unit tests | Tested core
+3–4 | Prototype E1 end to end: bench, instruments, plots, table, report | Working reference experiment
+5 | Extract engine and UI components; fix configuration schema | Reusable framework
+6 | E2 detector and E3 attenuator / phase shifter | Two experiments
+7 | E4 waveguide discontinuities | Fourth experiment
+8 | E5 patch and dipole models and UI | Fifth experiment (or descoped)
+9 | Validation against analytic values and any bench data; mobile, accessibility, reset and reproducibility testing | Validation report
+10 | Package into template repositories; documentation; demo; final report | Submission
+[/TABLE]
+# 15. Testing and Validation  [Proposal]
+[TABLE]
+Test type | Method
+Mathematical correctness | Vitest unit tests against closed-form golden values and standard references (Pozar, Balanis)
+Noise behaviour | Monte-Carlo checks that sample statistics match the configured parameters; same seed gives identical data
+UI flow | Playwright smoke tests: assemble, measure, calculate, reset; mobile viewport
+Edge cases | Short and open loads, S near 1, vane angle near 90°, extreme parameters
+Real data | Compare with measurements from a real bench session if the department can provide one
+[/TABLE]
+
+### Golden values (from our calculations)
+[TABLE]
+Case | Expected result
+Resistive load with S = 2 | |Γ| = 1/3, return loss 9.54 dB, mismatch loss 0.51 dB
+Short circuit | S → infinity; minima spaced λg/2
+WR-90 at 9.4 GHz | fc = 6.557 GHz, λ0 = 31.89 mm, λg = 44.51 mm
+Shunt susceptance b = 1 | |Γ| = 0.447, S = 2.618
+Shunt susceptance b = 2 | |Γ| = 0.707, S = 5.83
+Patch: 2.4 GHz, εr = 4.4, h = 1.6 mm | W ≈ 38.0 mm, L ≈ 29.4 mm
+Half-wave dipole | Directivity 1.64 (2.15 dBi)
+[/TABLE]
+# 16. Risks and Mitigation
+[TABLE]
+Risk | Mitigation
+Syllabus is theory-only; lab course unverified | Obtain the ECN-354 / ECN-530 experiment lists in week 1 and adjust the ranking
+IITR contribution route unclear | Contact Prof. Anand's team early; keep output template-compatible
+Noise parameters invented | Label as placeholders; calibrate from a real bench session
+Scope creep | Ship the E1 prototype first; descope E5, then E4, if needed
+Physics mistakes (especially approximate iris and tuning-screw models) | Golden-value tests; check formulas against Pozar and Marcuvitz; faculty review
+Duplicate experiment already exists elsewhere in Virtual Labs | Check other institutes' labs before committing
+Existing experiments change under us | Treat the Tee repository as a reference, not a dependency
+[/TABLE]
+# 17. Project Proposal (Synopsis)  [Proposal]
+## 17.1 Title options
+A Reusable Virtual Measurement Bench for Microwave Engineering Laboratories
+Realistic Virtual Microwave Measurements: Slotted Line, Detector, Attenuator, Discontinuities and Patch Antenna
+A Physics-Based, Noise-Aware Extension of the IIT Roorkee Microwave Virtual Lab
+Beyond Lookup Tables: Model-Driven Virtual Experiments for Microwave Engineering
+An Open Framework for Instrument-Level Microwave Virtual Experiments
+## 17.2 Problem statement
+The IITR Microwave Virtual Lab offers eight experiments that cover microwave components, a klystron and a Gunn diode, but none of the measurement techniques of the syllabus's Unit 2 (slotted line, detector, attenuator, phase shifter, waveguide discontinuities) and only a horn antenna from Unit 5. The one experiment audited in depth replaces physics with a lookup table, has controls that do not change the output, and produces no student-specific results.
+## 17.3 Motivation
+Measurement skills (VSWR, impedance, frequency, attenuation) are the core of a microwave laboratory. Students without bench access cannot practise them, and a simulation that returns identical perfect values does not teach measurement uncertainty.
+## 17.4 Objectives
+Deliver five experiments (E1 to E5) on one shared engine.
+Match analytic reference values within a stated tolerance (for example 1%) in automated tests.
+Produce session-specific, seeded, reproducible readings.
+Generate a per-student report from the student's own data.
+Run fully offline with no CDN dependency.
+Package every experiment in the IITR ph3-exp-template structure.
+Validate against textbook data and, if available, real bench data.
+## 17.5 Existing system and identified gap
+Existing: eight browser-only experiments with a drag-and-wire bench, knob-driven readings and a quiz (Section 3). Gap: no measurement-chain experiments, no physical model in the audited experiment, no noise or reproducibility, no student-specific output, and user-reported breakage (Sections 3, 4 and 7).
+## 17.6 Proposed solution and experiments
+A TypeScript physics core, noise layer, shared engine and bench UI, producing five experiments: E1 slotted-line VSWR, frequency and impedance; E2 diode detector; E3 attenuator and phase shifter; E4 waveguide discontinuities; E5 rectangular patch antenna with a dipole/monopole module. They were chosen because they map to named syllabus topics, share components, and have closed-form models (Sections 4, 5 and 9).
+## 17.7 Methodology
+Build E1 completely as a reference, extract the reusable framework, add the remaining experiments, validate against analytic and reference data, test, then package into template repositories (Section 14).
+## 17.8 Innovation
+Instrument-level realism with seeded, reproducible noise, instead of fixed textbook values.
+A shared engine, instead of copy-pasted per-page scripts.
+Answers checked against instrument uncertainty, instead of exact string matching.
+A student-specific report generated from the student's own data.
+A static, offline, template-compatible bundle.
+## 17.9 Expected outcomes
+After using the system a student can: set up a slotted-line bench and measure VSWR, guide wavelength, frequency and load impedance; characterise a detector and find its square-law region; calibrate an attenuator and a phase shifter; identify and match a waveguide discontinuity; design a rectangular patch antenna and interpret its pattern; and judge the uncertainty of their own measurements.
+## 17.10 Future scope
+Additional experiments: hybrid ring, klystron velocity modulation, PIN-diode switch, cavity Q, network and spectrum analyser.
+AI-based tutoring and automatic evaluation of student reports.
+Performance analytics and adaptive difficulty.
+Integration with the IITR Virtual Labs site.
+Real laboratory data to calibrate the noise and detector models.
+Remote laboratory hardware integration.
+# 18. Open Items and Immediate Next Steps
+Obtain the ECN-354 and ECN-530 experiment lists and re-run the gap analysis (Section 4).
+Contact Prof. R. S. Anand's team about the contribution route and whether the failing experiments are known.
+Check other virtual labs for existing slotted-line, detector, attenuator or patch-antenna experiments.
+Read the other six IITR repositories in full (inputs, outputs, calculations, limitations).
+Build the core physics package with tests, then specify and prototype E1.
+If possible, record one real bench session (readings and instrument resolutions) to calibrate the noise model.
+# 19. Sources
+Sources we accessed or searched during the research. Items marked "standard reference" are textbooks named for formula checking; we did not access them.
+[TABLE]
+Source | Used for
+me-iitr.vlabs.ac.in: List of experiments, Introduction, Course Alignment, plane-tee-magic-tee theory, procedure and simulation pages | Experiment inventory; lifecycle; Course Alignment claims (other universities)
+github.com/virtual-labs/exp-e-plane-tee-h-plane-tee-magic-tee-iitr (cloned) | Reference implementation, file-by-file audit
+github.com/virtual-labs/exp-microwave-laboratory-apparatus-iitr, exp-reflex-klystron-iitr, exp-gunn-diode-iitr, exp-scattering-parameters-circulator-iitr, exp-directional-coupler-measuring-iitr, exp-magic-tee-iitr, exp-pyramidal-horn-antenna-iitr (cloned) | Static profile of the other seven experiments
+virtual-labs.github.io/exp-e-plane-tee-h-plane-tee-magic-tee-iitr/ | Published page set
+github.com/virtual-labs/ph3-exp-template | Scaffold of an experiment repository
+github.com/virtual-labs/ph3-lab-mgmt and docs/exp-build-process.md | Build tool, unit and content types, iframe embedding
+Virtual Labs bug tracker (bugs-virtual-labs), issues #19555, #19253, #19312, #19074 | User-reported problems
+ir.iitr.ac.in course structure for M.Tech RF and Microwave Engineering | ECN-530 Microwave Lab (2 credits, 3 P hours); ECN-621
+IITR UG syllabus listings (search snippets); older IITR ECE syllabus snippet | ECN-333, ECN-354; "sources and components; VSWR, impedance, frequency"
+Team-supplied syllabus page (five units, 42 hours) | Section 4 mapping
+Standard references: Pozar, Microwave Engineering; Balanis, Antenna Theory; Collin, Foundations for Microwave Engineering | Formula checking (not accessed)
+[/TABLE]
+
+Not accessed because the sites block automated access: the IITR Academic Section PDFs (acad.iitr.ac.in) and Scribd copies of older syllabi. Those documents should be obtained directly from the department.

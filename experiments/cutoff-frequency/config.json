@@ -1,0 +1,79 @@
+{
+  "$schema": "../../packages/engine/config.schema.json",
+  "schema": "vlab.experiment/1",
+  "id": "cutoff-frequency",
+  "title": "Guide wavelength and cutoff frequency of a rectangular waveguide (reflex klystron slotted-line bench)",
+  "waveguide": { "a_mm": 22.86, "b_mm": 10.16, "designation": "WR-90" },
+
+  "components": [
+    { "id": "klystron", "kind": "klystron", "label": "Klystron mount" },
+    { "id": "isolator", "kind": "isolator", "label": "Isolator" },
+    { "id": "wavemeter", "kind": "wavemeter", "label": "Frequency meter" },
+    { "id": "attenuator", "kind": "attenuator", "label": "Variable attenuator" },
+    { "id": "slotted", "kind": "slotted", "label": "Slotted section" },
+    { "id": "short", "kind": "short", "label": "Movable short" },
+    { "id": "matched", "kind": "matchedLoad", "label": "Matched load" }
+  ],
+
+  "topology": {
+    "required": ["klystron", "isolator", { "anyOrder": ["wavemeter", "attenuator"] }, "slotted"],
+    "terminal": ["short", "matchedLoad"],
+    "why": {
+      "isolator": "The isolator must follow the klystron directly: it stops reflected power pulling the oscillator frequency.",
+      "wavemeter": "The frequency meter sits between the isolator and the slotted section so it can be read without disturbing the load.",
+      "attenuator": "The attenuator sits between the isolator and the slotted section to set the probe power level.",
+      "slotted": "The slotted section must come after the source chain and before the termination.",
+      "terminal": "The waveguide must end in a termination (movable short or matched load)."
+    }
+  },
+
+  "controls": [
+    { "id": "beamV", "component": "klystron", "kind": "knob", "label": "Beam voltage", "unit": "V", "min": 0, "max": 300, "step": 1, "pageStep": 10, "default": 0, "turns": 3, "affects": ["oscillating", "freq_Hz", "sourcePower_W", "detectorV_V"] },
+    { "id": "repellerV", "component": "klystron", "kind": "knob", "label": "Repeller voltage", "unit": "V", "min": -250, "max": -10, "step": 0.5, "pageStep": 5, "default": -10, "affects": ["oscillating", "freq_Hz", "sourcePower_W", "detectorV_V"] },
+    { "id": "amOn", "component": "klystron", "kind": "switch", "label": "1 kHz square-wave AM", "default": false, "affects": ["acAmplitude_V", "dcLevel_V"] },
+    { "id": "isolatorReversed", "component": "isolator", "kind": "switch", "label": "Isolator flipped", "default": false, "affects": ["incidentPower_W", "detectorV_V"] },
+    { "id": "wavemeterDrum_mm", "component": "wavemeter", "kind": "drum", "label": "Frequency meter drum", "unit": "mm", "min": 0, "max": 40, "step": 0.01, "pageStep": 0.5, "default": 0, "affects": ["wavemeterT", "dip_dB", "incidentPower_W", "detectorV_V"] },
+    { "id": "attenuatorDial_dB", "component": "attenuator", "kind": "knob", "label": "Attenuation", "unit": "dB", "min": 0, "max": 50, "step": 0.5, "pageStep": 5, "default": 0, "affects": ["incidentPower_W", "detectorV_V"] },
+    { "id": "carriage_mm", "component": "slotted", "kind": "vernier", "label": "Probe carriage", "unit": "mm", "min": 0, "max": 150, "step": 0.01, "pageStep": 1, "default": 0, "affects": ["detectorV_V", "probePower_W"] },
+    { "id": "probeDepth", "component": "slotted", "kind": "knob", "label": "Probe depth", "unit": "", "min": 0, "max": 1, "step": 0.01, "pageStep": 0.1, "default": 0.7, "affects": ["probePower_W", "detectorV_V"] },
+    { "id": "detectorPlunger_mm", "component": "slotted", "kind": "vernier", "label": "Detector plunger", "unit": "mm", "min": 0, "max": 30, "step": 0.01, "pageStep": 1, "default": 0, "affects": ["detectorV_V"] },
+    { "id": "shortPos_mm", "component": "short", "kind": "vernier", "label": "Movable short", "unit": "mm", "min": 0, "max": 60, "step": 0.01, "pageStep": 1, "default": 0, "affects": ["xLoad_mm", "detectorV_V"] }
+  ],
+
+  "models": {
+    "klystron": { "anchor": { "n": 1, "vrMag_V": 205, "v0_V": 300 }, "kf_Hz_per_V": 1500000.0, "kPush_Hz_per_V": 200000.0, "pAnchor_W": 0.025, "sigmaAnchor_V": 7.64, "v0Threshold_V": 150, "powerExponent": 2.5, "modeRolloff": 1, "nMax": 5, "provenance": "anchor = IITR reflex-klystron procedure (peak 205 V, edges 197 and 215 V); everything else placeholder" },
+    "wavemeter": { "fLo_Hz": 8200000000.0, "fHi_Hz": 12400000000.0, "drumMax_mm": 40, "curvature": 0.12, "Q_L": 2000, "A_dip": 0.4, "provenance": "placeholder; A_dip 0.4 gives a 2.2 dB dip, inside the spec's 1.5 to 3.0 dB" },
+    "detector": { "K_V_per_W": 1000, "Pc_W": 0.001, "mMin": 0.3, "provenance": "placeholder; calibrate in experiment E2" },
+    "line": { "alpha_NpPerM": 0.0127, "coupling": 0.01, "travel_mm": 150, "loadPlaneBase_mm": 200, "provenance": "alpha = copper WR-90 near 10 GHz, about 0.11 dB/m; others placeholder" },
+    "isolator": { "forwardLoss_dB": 0.5, "reverseIsolation_dB": 40, "provenance": "placeholder" },
+    "attenuator": { "insertionLoss_dB": 0.3, "maxDial_dB": 50, "provenance": "placeholder" }
+  },
+
+  "session": { "frequencyRange_GHz": [8.8, 9.8], "frequencyStep_MHz": 10, "seedFrom": "studentId|timestamp", "matchedLoadGammaBound": 0.03 },
+
+  "noise": {
+    "ideal": { "freqWanderRel": 0, "detMultSigma": 0, "detAddSigmaFS": 0, "meterQuantise": false, "backlash_mm": 0, "wavemeterCalBound": 0, "attenuatorCalBound": 0 },
+    "realistic": { "freqWanderRel": 0.0002, "detMultSigma": 0.01, "detAddSigmaFS": 0.005, "meterQuantise": true, "backlash_mm": 0.02, "wavemeterCalBound": 0.001, "attenuatorCalBound": 0.02 },
+    "common": { "vernier_mm": 0.01, "meterFullScale_V": 0.1, "meterDivisions": 100 },
+    "provenance": "spec section 3.2 for wander, detector noise, backlash, vernier; report section 10 for the rest; all placeholders until bench-calibrated"
+  },
+
+  "tolerances": {
+    "lambdaG_rel": 0.015,
+    "fc_rel": 0.02,
+    "goldSigmas": 3,
+    "minimumPosition_mm": 1.0,
+    "uncertainty": { "minLocateSigma_mm": 0.04, "frequencyReadSigma_rel": 0.0007 },
+    "frequency_rel": 0.005
+  },
+
+  "tasks": [
+    { "id": "assemble", "title": "Assemble the bench", "stage": "ASSEMBLED" },
+    { "id": "oscillate", "title": "Find a klystron mode", "stage": "SOURCE_OSCILLATING" },
+    { "id": "frequency", "title": "Tune the frequency meter and record f", "stage": "WAVEMETER_TUNED", "minDip_dB": 1.0 },
+    { "id": "minima", "title": "Locate successive voltage minima", "stage": "MINIMA_LOCATED", "minRecords": 2, "minSeparation_mm": 5 },
+    { "id": "calculate", "title": "Compute lambda_g, lambda_0 and fc", "stage": "CALCULATED_AND_VERIFIED" }
+  ],
+
+  "report": { "sections": ["seed", "bench", "observations", "standingWave", "calculations", "errors", "hints"], "formats": ["pdf", "csv"] }
+}

@@ -1,0 +1,382 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://virtual-labs.ac.in/slotted-line/config.schema.json",
+  "title": "Slotted-line bench experiment configuration",
+  "description": "One data file defines an experiment. The build fails on a control with an empty affects list, a model block without a provenance note, or a tolerance above 20 %.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "id",
+    "title",
+    "waveguide",
+    "components",
+    "topology",
+    "controls",
+    "models",
+    "session",
+    "noise",
+    "tolerances",
+    "tasks"
+  ],
+  "properties": {
+    "$schema": { "type": "string" },
+    "schema": { "const": "vlab.experiment/1" },
+    "id": { "type": "string", "minLength": 1 },
+    "title": { "type": "string", "minLength": 1 },
+    "waveguide": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["a_mm", "b_mm"],
+      "properties": {
+        "a_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "b_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "designation": { "type": "string" }
+      }
+    },
+    "components": {
+      "type": "array",
+      "minItems": 2,
+      "items": { "$ref": "#/definitions/component" }
+    },
+    "topology": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["required", "terminal", "why"],
+      "properties": {
+        "required": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/stage" } },
+        "terminal": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/definitions/componentKind" }
+        },
+        "why": { "type": "object", "additionalProperties": { "type": "string", "minLength": 10 } }
+      }
+    },
+    "controls": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/control" } },
+    "models": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["klystron", "wavemeter", "detector", "line", "isolator", "attenuator"],
+      "properties": {
+        "klystron": {
+          "allOf": [
+            { "$ref": "#/definitions/provenanced" },
+            {
+              "required": [
+                "anchor",
+                "kf_Hz_per_V",
+                "kPush_Hz_per_V",
+                "pAnchor_W",
+                "sigmaAnchor_V",
+                "v0Threshold_V",
+                "powerExponent",
+                "modeRolloff",
+                "nMax"
+              ],
+              "properties": {
+                "anchor": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["n", "vrMag_V", "v0_V"],
+                  "properties": {
+                    "n": { "type": "integer", "minimum": 0 },
+                    "vrMag_V": { "type": "number", "exclusiveMinimum": 0 },
+                    "v0_V": { "type": "number", "exclusiveMinimum": 0 }
+                  }
+                },
+                "kf_Hz_per_V": { "type": "number" },
+                "kPush_Hz_per_V": { "type": "number" },
+                "pAnchor_W": { "type": "number", "exclusiveMinimum": 0 },
+                "sigmaAnchor_V": { "type": "number", "exclusiveMinimum": 0 },
+                "v0Threshold_V": { "type": "number", "minimum": 0 },
+                "powerExponent": { "type": "number", "exclusiveMinimum": 0 },
+                "modeRolloff": { "type": "number", "minimum": 0 },
+                "nMax": { "type": "integer", "minimum": 1 }
+              }
+            }
+          ]
+        },
+        "wavemeter": {
+          "allOf": [
+            { "$ref": "#/definitions/provenanced" },
+            {
+              "required": ["fLo_Hz", "fHi_Hz", "drumMax_mm", "curvature", "Q_L", "A_dip"],
+              "properties": {
+                "fLo_Hz": { "type": "number", "exclusiveMinimum": 0 },
+                "fHi_Hz": { "type": "number", "exclusiveMinimum": 0 },
+                "drumMax_mm": { "type": "number", "exclusiveMinimum": 0 },
+                "curvature": { "type": "number" },
+                "Q_L": { "type": "number", "exclusiveMinimum": 0 },
+                "A_dip": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 }
+              }
+            }
+          ]
+        },
+        "detector": {
+          "allOf": [
+            { "$ref": "#/definitions/provenanced" },
+            {
+              "required": ["K_V_per_W", "Pc_W", "mMin"],
+              "properties": {
+                "K_V_per_W": { "type": "number", "exclusiveMinimum": 0 },
+                "Pc_W": { "type": "number", "exclusiveMinimum": 0 },
+                "mMin": { "type": "number", "minimum": 0, "maximum": 1 }
+              }
+            }
+          ]
+        },
+        "line": {
+          "allOf": [
+            { "$ref": "#/definitions/provenanced" },
+            {
+              "required": ["alpha_NpPerM", "coupling", "travel_mm", "loadPlaneBase_mm"],
+              "properties": {
+                "alpha_NpPerM": { "type": "number", "minimum": 0 },
+                "coupling": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+                "travel_mm": { "type": "number", "exclusiveMinimum": 0 },
+                "loadPlaneBase_mm": { "type": "number", "exclusiveMinimum": 0 }
+              }
+            }
+          ]
+        },
+        "isolator": {
+          "allOf": [
+            { "$ref": "#/definitions/provenanced" },
+            {
+              "required": ["forwardLoss_dB", "reverseIsolation_dB"],
+              "properties": {
+                "forwardLoss_dB": { "type": "number", "minimum": 0 },
+                "reverseIsolation_dB": { "type": "number", "minimum": 0 }
+              }
+            }
+          ]
+        },
+        "attenuator": {
+          "allOf": [
+            { "$ref": "#/definitions/provenanced" },
+            {
+              "required": ["insertionLoss_dB", "maxDial_dB"],
+              "properties": {
+                "insertionLoss_dB": { "type": "number", "minimum": 0 },
+                "maxDial_dB": { "type": "number", "exclusiveMinimum": 0 }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "session": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["frequencyRange_GHz", "frequencyStep_MHz", "matchedLoadGammaBound"],
+      "properties": {
+        "frequencyRange_GHz": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": { "type": "number", "exclusiveMinimum": 0 }
+        },
+        "frequencyStep_MHz": { "type": "number", "exclusiveMinimum": 0 },
+        "seedFrom": { "type": "string" },
+        "matchedLoadGammaBound": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "noise": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ideal", "realistic", "common", "provenance"],
+      "properties": {
+        "ideal": { "$ref": "#/definitions/noiseProfile" },
+        "realistic": { "$ref": "#/definitions/noiseProfile" },
+        "common": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["vernier_mm", "meterFullScale_V", "meterDivisions"],
+          "properties": {
+            "vernier_mm": { "type": "number", "exclusiveMinimum": 0 },
+            "meterFullScale_V": { "type": "number", "exclusiveMinimum": 0 },
+            "meterDivisions": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "provenance": { "type": "string", "minLength": 10 }
+      }
+    },
+    "tolerances": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "lambdaG_rel",
+        "fc_rel",
+        "frequency_rel",
+        "goldSigmas",
+        "minimumPosition_mm",
+        "uncertainty"
+      ],
+      "properties": {
+        "lambdaG_rel": { "$ref": "#/definitions/relTolerance" },
+        "fc_rel": { "$ref": "#/definitions/relTolerance" },
+        "frequency_rel": { "$ref": "#/definitions/relTolerance" },
+        "goldSigmas": { "type": "number", "exclusiveMinimum": 0, "maximum": 10 },
+        "minimumPosition_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "uncertainty": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["minLocateSigma_mm", "frequencyReadSigma_rel"],
+          "properties": {
+            "minLocateSigma_mm": { "type": "number", "minimum": 0 },
+            "frequencyReadSigma_rel": { "$ref": "#/definitions/relTolerance" }
+          }
+        }
+      }
+    },
+    "tasks": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "title", "stage"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "title": { "type": "string", "minLength": 1 },
+          "stage": { "$ref": "#/definitions/stageName" },
+          "minDip_dB": { "type": "number", "exclusiveMinimum": 0 },
+          "minRecords": { "type": "integer", "minimum": 1 },
+          "minSeparation_mm": { "type": "number", "exclusiveMinimum": 0 }
+        }
+      }
+    },
+    "report": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sections", "formats"],
+      "properties": {
+        "sections": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+        "formats": { "type": "array", "minItems": 1, "items": { "enum": ["pdf", "csv", "html"] } }
+      }
+    }
+  },
+  "definitions": {
+    "componentKind": {
+      "enum": ["klystron", "isolator", "wavemeter", "attenuator", "slotted", "short", "matchedLoad"]
+    },
+    "component": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "label"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "kind": { "$ref": "#/definitions/componentKind" },
+        "label": { "type": "string", "minLength": 1 }
+      }
+    },
+    "stage": {
+      "oneOf": [
+        { "$ref": "#/definitions/componentKind" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["anyOrder"],
+          "properties": {
+            "anyOrder": {
+              "type": "array",
+              "minItems": 2,
+              "items": { "$ref": "#/definitions/componentKind" }
+            }
+          }
+        }
+      ]
+    },
+    "stageName": {
+      "enum": [
+        "UNASSEMBLED",
+        "ASSEMBLED",
+        "SOURCE_OSCILLATING",
+        "WAVEMETER_TUNED",
+        "MINIMA_LOCATED",
+        "CALCULATED_AND_VERIFIED"
+      ]
+    },
+    "benchOutput": {
+      "enum": [
+        "oscillating",
+        "freq_Hz",
+        "sourcePower_W",
+        "wavemeterT",
+        "dip_dB",
+        "incidentPower_W",
+        "probePower_W",
+        "detectorV_V",
+        "acAmplitude_V",
+        "dcLevel_V",
+        "lambdaG_m",
+        "xLoad_mm",
+        "probeBeyondLoad"
+      ]
+    },
+    "control": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "component", "kind", "label", "default", "affects"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "component": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["knob", "switch", "drum", "vernier"] },
+        "label": { "type": "string", "minLength": 1 },
+        "unit": { "type": "string" },
+        "min": { "type": "number" },
+        "max": { "type": "number" },
+        "step": { "type": "number", "exclusiveMinimum": 0 },
+        "pageStep": { "type": "number", "exclusiveMinimum": 0 },
+        "turns": { "type": "number", "exclusiveMinimum": 0 },
+        "default": { "type": ["number", "boolean"] },
+        "affects": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/definitions/benchOutput" }
+        }
+      },
+      "if": { "properties": { "kind": { "const": "switch" } }, "required": ["kind"] },
+      "then": { "properties": { "default": { "type": "boolean" } } },
+      "else": {
+        "required": ["min", "max", "step", "pageStep"],
+        "properties": { "default": { "type": "number" } }
+      }
+    },
+    "noiseProfile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "freqWanderRel",
+        "detMultSigma",
+        "detAddSigmaFS",
+        "meterQuantise",
+        "backlash_mm",
+        "wavemeterCalBound",
+        "attenuatorCalBound"
+      ],
+      "properties": {
+        "freqWanderRel": { "type": "number", "minimum": 0, "maximum": 0.2 },
+        "detMultSigma": { "type": "number", "minimum": 0, "maximum": 1 },
+        "detAddSigmaFS": { "type": "number", "minimum": 0, "maximum": 1 },
+        "meterQuantise": { "type": "boolean" },
+        "backlash_mm": { "type": "number", "minimum": 0 },
+        "wavemeterCalBound": { "type": "number", "minimum": 0, "maximum": 1 },
+        "attenuatorCalBound": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "provenanced": {
+      "type": "object",
+      "required": ["provenance"],
+      "properties": { "provenance": { "type": "string", "minLength": 10 } }
+    },
+    "relTolerance": {
+      "description": "A relative tolerance. Capped at 20 %: a wider band would pass a wrong answer.",
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 0.2
+    }
+  }
+}

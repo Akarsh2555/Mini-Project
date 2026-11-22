@@ -1,0 +1,362 @@
+[
+ {
+  "seed": 39,
+  "profile": "ideal",
+  "log": {
+   "repeller": -207,
+   "antinode_mm": 33,
+   "plunger_mm": 9.5,
+   "atten_dB": 7.5,
+   "level_mV": 67.7,
+   "drum_mm": 10.469999999999862,
+   "dip_dB": 2.18,
+   "nulls_mm": [
+    44.12,
+    66.38
+   ]
+  },
+  "fGHz": 9.3967,
+  "spacing": 22.259999999999998,
+  "lg": 44.519999999999996,
+  "fc": 6.5538381589225,
+  "grade": "GOLD - within 3-sigma of truth",
+  "checks": [
+   [
+    "frequency",
+    "9.3967 GHz",
+    "9.3970 GHz",
+    "-0.00%",
+    "±0.50%",
+    "gold"
+   ],
+   [
+    "lambdaG",
+    "44.520 mm",
+    "44.538 mm",
+    "-0.04%",
+    "±1.50%",
+    "gold"
+   ],
+   [
+    "fc",
+    "6.5538 GHz",
+    "6.5571 GHz",
+    "-0.05%",
+    "±2.00%",
+    "gold"
+   ],
+   [
+    "arithmetic",
+    "6.5538 GHz",
+    "6.5538 GHz",
+    "0.00%",
+    "±0.50%",
+    "gold"
+   ]
+  ],
+  "hints": [],
+  "stage": "CALCULATED_AND_VERIFIED",
+  "nObs": 3,
+  "errors": []
+ },
+ {
+  "seed": 94,
+  "profile": "ideal",
+  "log": {
+   "repeller": -207,
+   "antinode_mm": 33,
+   "plunger_mm": 6.75,
+   "atten_dB": 7.5,
+   "level_mV": 67.7,
+   "drum_mm": 10.469999999999862,
+   "dip_dB": 2.18,
+   "nulls_mm": [
+    44.12,
+    66.38
+   ]
+  },
+  "fGHz": 9.3967,
+  "spacing": 22.259999999999998,
+  "lg": 44.519999999999996,
+  "fc": 6.5538381589225,
+  "grade": "GOLD - within 3-sigma of truth",
+  "checks": [
+   [
+    "frequency",
+    "9.3967 GHz",
+    "9.3970 GHz",
+    "-0.00%",
+    "±0.50%",
+    "gold"
+   ],
+   [
+    "lambdaG",
+    "44.520 mm",
+    "44.538 mm",
+    "-0.04%",
+    "±1.50%",
+    "gold"
+   ],
+   [
+    "fc",
+    "6.5538 GHz",
+    "6.5571 GHz",
+    "-0.05%",
+    "±2.00%",
+    "gold"
+   ],
+   [
+    "arithmetic",
+    "6.5538 GHz",
+    "6.5538 GHz",
+    "0.00%",
+    "±0.50%",
+    "gold"
+   ]
+  ],
+  "hints": [],
+  "stage": "CALCULATED_AND_VERIFIED",
+  "nObs": 3,
+  "errors": []
+ },
+ {
+  "seed": 7,
+  "profile": "ideal",
+  "log": {
+   "repeller": -204,
+   "antinode_mm": 41,
+   "plunger_mm": 26.75,
+   "atten_dB": 7.5,
+   "level_mV": 69.4,
+   "drum_mm": 12.689999999999815,
+   "dip_dB": 2.21,
+   "nulls_mm": [
+    51.55,
+    72.76
+   ]
+  },
+  "fGHz": 9.6416,
+  "spacing": 21.210000000000008,
+  "lg": 42.420000000000016,
+  "fc": 6.558545846977798,
+  "grade": "GOLD - within 3-sigma of truth",
+  "checks": [
+   [
+    "frequency",
+    "9.6416 GHz",
+    "9.6415 GHz",
+    "0.00%",
+    "±0.50%",
+    "gold"
+   ],
+   [
+    "lambdaG",
+    "42.420 mm",
+    "42.413 mm",
+    "0.02%",
+    "±1.50%",
+    "gold"
+   ],
+   [
+    "fc",
+    "6.5585 GHz",
+    "6.5571 GHz",
+    "0.02%",
+    "±2.00%",
+    "gold"
+   ],
+   [
+    "arithmetic",
+    "6.5585 GHz",
+    "6.5585 GHz",
+    "0.00%",
+    "±0.50%",
+    "gold"
+   ]
+  ],
+  "hints": [],
+  "stage": "CALCULATED_AND_VERIFIED",
+  "nObs": 3,
+  "errors": []
+ },
+ {
+  "seed": 123,
+  "profile": "ideal",
+  "log": {
+   "repeller": -204,
+   "antinode_mm": 67.25,
+   "plunger_mm": 28.25,
+   "atten_dB": 7.5,
+   "level_mV": 69.4,
+   "drum_mm": 7.209999999999932,
+   "dip_dB": 2.22,
+   "nulls_mm": [
+    55.19,
+    79.32
+   ]
+  },
+  "fGHz": 9.0315,
+  "spacing": 24.129999999999995,
+  "lg": 48.25999999999999,
+  "fc": 6.555814502868393,
+  "grade": "GOLD - within 3-sigma of truth",
+  "checks": [
+   [
+    "frequency",
+    "9.0315 GHz",
+    "9.0315 GHz",
+    "0.00%",
+    "±0.50%",
+    "gold"
+   ],
+   [
+    "lambdaG",
+    "48.260 mm",
+    "48.271 mm",
+    "-0.02%",
+    "±1.50%",
+    "gold"
+   ],
+   [
+    "fc",
+    "6.5558 GHz",
+    "6.5571 GHz",
+    "-0.02%",
+    "±2.00%",
+    "gold"
+   ],
+   [
+    "arithmetic",
+    "6.5558 GHz",
+    "6.5558 GHz",
+    "0.00%",
+    "±0.50%",
+    "gold"
+   ]
+  ],
+  "hints": [],
+  "stage": "CALCULATED_AND_VERIFIED",
+  "nObs": 3,
+  "errors": []
+ },
+ {
+  "seed": 4243,
+  "profile": "realistic",
+  "log": {
+   "repeller": -204.5,
+   "antinode_mm": 65,
+   "plunger_mm": 10,
+   "atten_dB": 7.5,
+   "level_mV": 71,
+   "drum_mm": 6.439999999999948,
+   "dip_dB": 2.07,
+   "nulls_mm": [
+    52.38,
+    77.11
+   ]
+  },
+  "fGHz": 8.9443,
+  "spacing": 24.729999999999997,
+  "lg": 49.459999999999994,
+  "fc": 6.57731005384364,
+  "grade": "GOLD - within 3-sigma of truth",
+  "checks": [
+   [
+    "frequency",
+    "8.9443 GHz",
+    "8.9503 GHz",
+    "-0.07%",
+    "±0.50%",
+    "gold"
+   ],
+   [
+    "lambdaG",
+    "49.460 mm",
+    "49.211 mm",
+    "0.51%",
+    "±1.50%",
+    "gold"
+   ],
+   [
+    "fc",
+    "6.5773 GHz",
+    "6.5571 GHz",
+    "0.31%",
+    "±2.00%",
+    "gold"
+   ],
+   [
+    "arithmetic",
+    "6.5773 GHz",
+    "6.5773 GHz",
+    "0.00%",
+    "±0.50%",
+    "gold"
+   ]
+  ],
+  "hints": [],
+  "stage": "CALCULATED_AND_VERIFIED",
+  "nObs": 3,
+  "errors": []
+ },
+ {
+  "seed": 98765,
+  "profile": "realistic",
+  "log": {
+   "repeller": -201,
+   "antinode_mm": 38,
+   "plunger_mm": 12.5,
+   "atten_dB": 7,
+   "level_mV": 70,
+   "drum_mm": 6.199999999999953,
+   "dip_dB": 2.03,
+   "nulls_mm": [
+    51.11,
+    75.95
+   ]
+  },
+  "fGHz": 8.917,
+  "spacing": 24.840000000000003,
+  "lg": 49.68000000000001,
+  "fc": 6.564911548309651,
+  "grade": "GOLD - within 3-sigma of truth",
+  "checks": [
+   [
+    "frequency",
+    "8.9170 GHz",
+    "8.9161 GHz",
+    "0.01%",
+    "±0.50%",
+    "gold"
+   ],
+   [
+    "lambdaG",
+    "49.680 mm",
+    "49.621 mm",
+    "0.12%",
+    "±1.50%",
+    "gold"
+   ],
+   [
+    "fc",
+    "6.5649 GHz",
+    "6.5571 GHz",
+    "0.12%",
+    "±2.00%",
+    "gold"
+   ],
+   [
+    "arithmetic",
+    "6.5649 GHz",
+    "6.5649 GHz",
+    "0.00%",
+    "±0.50%",
+    "gold"
+   ]
+  ],
+  "hints": [],
+  "stage": "CALCULATED_AND_VERIFIED",
+  "nObs": 3,
+  "errors": []
+ }
+]

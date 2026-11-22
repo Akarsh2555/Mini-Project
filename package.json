@@ -1,0 +1,31 @@
+{
+  "name": "slotted-line-virtual-lab",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Slotted-Line Bench Virtual Lab - guide wavelength and cutoff frequency of a WR-90 rectangular waveguide",
+  "type": "module",
+  "workspaces": ["packages/*"],
+  "scripts": {
+    "dev": "vite --port 5173",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "mc": "tsx tools/montecarlo.ts",
+    "build": "vite build",
+    "publish:vl": "node tools/publish/publish.mjs",
+    "check:offline": "node tools/filecheck.mjs",
+    "check:ui": "node tools/uicheck.mjs",
+    "ci": "npm run typecheck && npm test && npm run mc && npm run build && node tools/filecheck.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "ajv": "^8.17.1",
+    "playwright": "^1.49.1",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.7",
+    "vite-plugin-singlefile": "^2.1.0",
+    "vitest": "^2.1.8"
+  },
+  "engines": { "node": ">=20" }
+}

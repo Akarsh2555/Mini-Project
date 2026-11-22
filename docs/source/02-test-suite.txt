@@ -1,0 +1,235 @@
+# Slotted-Line Bench Virtual Lab — Test Suite
+Oct 12, 2026 · @Akarsh Chaturvedi
+## Scope and strategy
+The lab is ready to sign off when 56 automated tests, a 300-run statistical check and the browser cases below all pass. The first two exist and pass today; the browser cases are partly scripted and partly specified here for you to run.
+The suite tests one claim from four sides: every number the student sees comes from physics, every knob changes it, a student who works correctly passes, and a student who makes a known mistake is told why.
+[TABLE]
+Layer | Tool | IDs | What it proves | State
+Physics core | Vitest | CORE-01 to CORE-24 | Equations match hand calculation and Pozar; no steps in any law | 24 tests, passing
+Engine | Vitest | ENG-01 to ENG-32 | Topology, FSM, noise, replay, grader, report, config | 32 tests, passing
+Statistics | tsx script | MC-01 to MC-06 | A correct student passes; grader bias and hints behave | 6 scenarios x 300 runs, passing
+Browser | Playwright | UI-01 to UI-14 | Keyboard control, CRO, accessibility, three viewports | UI-01 to UI-06 pass; rest specified
+Packaging | Node + Playwright | PKG-01 to PKG-08 | One offline file, no external URL, renders in the Virtual Labs iframe | 7 checked; 1 specified
+Acceptance | Human | UAT-01 to UAT-10 | A real student can finish and a fault is explained | specified
+[/TABLE]
+### How to run
+[TABLE]
+Command | Runs | Time
+npm run typecheck | strict TypeScript, no emit | 5 s
+npm test | CORE and ENG suites | about 1 s
+npm run mc | MC scenarios; exits 1 if the recommended procedure passes below 99 % | about 1 min
+npm run build | single-file bundle | under 1 s
+node tools/filecheck.mjs | PKG offline check | 5 s
+node tools/uicheck.mjs | keyboard and CRO check | 10 s
+npm run ci | typecheck, test, mc, build in order | about 1 min
+[/TABLE]
+### Conventions
+IDs. Each case has a stable ID. A failing report quotes the ID, never the title.
+Seeds. Every randomised case uses a fixed seed. A case that depends on the clock is a bug.
+Environments. Node 20 or newer; Chromium from Playwright; viewports 360 x 640, 768 x 1024 and 1280 x 900.
+Rule for failures. A failing test means the model or the grader is wrong until shown otherwise. Fixing it by editing the expected value needs a written physical reason.
+## Physics core tests (CORE-01 to CORE-24)
+The core is checked against hand calculation and Pozar's WR-90 values, then against the laws the spec states. File: packages/core/src/core.test.ts; all 24 pass.
+[TABLE]
+ID | Unit | Case | Expected result
+CORE-01 | Waveguide | WR-90 at 9.4 GHz | fc 6.5571 GHz, lambda_0 31.893 mm (both within 0.01 %), lambda_g 44.51 mm (within 0.1 %)
+CORE-02 | Waveguide | Round trip at 8.6, 9.4, 10.2, 11.9 GHz | measured fc equals 6.557 GHz to 1e-12; lambda_c equals 2a
+CORE-03 | Waveguide | Below cutoff and bad data | lambda_g at 6 GHz throws; (9.4 GHz, 30 mm) gives no fc; single mode at 9.4 GHz, not at 14 GHz
+CORE-04 | Waveguide | Error sensitivity at 9.4 GHz | d(fc)/fc is 2.055 x d(f)/f and 1.055 x d(lambda_g)/lambda_g; matches a finite difference
+CORE-05 | Klystron | Anchor: 300 V beam, -205 V repeller | oscillates in mode 1, 25 mW (0.1 %), 9.4 GHz
+CORE-06 | Klystron | Mode width | power at -214 V is half of power at -205 V (2 %), matching the IITR 197 V to 215 V edges
+CORE-07 | Klystron | Beam voltage is live | at 250 V the mode centre moves to larger repeller voltage, power drops, the old -205 V setting is off-centre, power at 200 V is under 25 % of 300 V, frequency shifts
+CORE-08 | Klystron | Thresholds and modes | off at 140 V beam; mode 2 centre near -21.4 V; mode 0 beyond -250 V; mode 3 unreachable at 300 V, reachable at 170 V
+CORE-09 | Klystron | Dead states | positive repeller or zero beam gives no oscillation
+CORE-10 | Klystron | Continuity | sweeping -230 V to -180 V in 0.1 V steps, power never jumps by 2 mW or more
+CORE-11 | Wavemeter | Dip at resonance | depth 2.2 dB; transmission 0.8 at f(1 + 1/2Q)
+CORE-12 | Wavemeter | Far from resonance | dip under 0.01 dB
+CORE-13 | Wavemeter | Drum chart | frequency rises with drum reading over 0 to 40 mm; drum for 9.4 GHz gives back 9.4 GHz
+CORE-14 | Slotted line | Short circuit | at least 4 minima, each lambda_g/2 apart within 0.11 mm; a null at the load plane
+CORE-15 | Slotted line | Resistive load, SWR 2 | reflection 1/3, max/min field 2, return loss 9.54 dB, mismatch loss 0.51 dB
+CORE-16 | Slotted line | Spec formula | equals the magnitude of 1 + gamma e^(j(phi - 2 beta d)) to 1e-12 at three positions
+CORE-17 | Slotted line | Wall loss | with 0.0127 Np/m a short no longer gives an exact zero
+CORE-18 | Detector | Law | ratio 2 for doubled power at 10 nW; ratio 2 for quadrupled power at 0.1 W; local exponent 1 at 1 nW and 0.5 at 1 W
+CORE-19 | Detector | Plunger tuning | peak 1 at match; repeats every lambda_g/2; 0.3 at lambda_g/4
+CORE-20 | PRNG | mulberry32 | same seed gives the same five numbers
+CORE-21 | PRNG | Counter-based noise | forward and reversed event order give identical values; another channel or seed differs
+CORE-22 | PRNG | Statistics, 20 000 draws | mean under 0.03, sigma within 0.03 of 1, lag-1 correlation under 0.03, uniform draws in [0, 1)
+CORE-23 | PRNG | Drift | stays within 2e-4 over 3000 s, reaches above 0.5e-4, same value for the same time
+CORE-24 | PRNG | Student seed | an ID hashes the same each time; neighbouring IDs differ
+[/TABLE]
+Three of these guard the legacy flaws directly: CORE-07 fails if beam voltage ever stops mattering, CORE-10 fails if a lookup table or step is introduced, and CORE-21 and CORE-23 fail if any noise depends on call order or the clock.
+## Engine tests (ENG-01 to ENG-32)
+The engine tests prove the bench behaves like a bench: parts must be connected right, stages follow the physics, noise is repeatable, and the grader gives reasons. File: packages/engine/src/engine.test.ts; all 32 pass.
+### Topology, stages and measurement channel
+[TABLE]
+ID | Area | Case | Expected result
+ENG-01 | Topology | Spec order, and the report order with attenuator before wavemeter | both accepted; second ends in the matched load
+ENG-02 | Topology | No isolator; wavemeter before isolator | missing-component with a message about pulling the source; wrong-order
+ENG-03 | Topology | All flanges loose | topology still valid, allBolted false, flange-loose raised
+ENG-04 | Topology | Branch, cycle, open end, second klystron | branch, cycle, open-end, source-count
+ENG-05 | Topology | Parts placed, only three connected | not ok; message says what is not connected
+ENG-06 | Stages | Derived from live state | falls back to UNASSEMBLED when a flange is unbolted and returns when re-bolted; ASSEMBLED, SOURCE_OSCILLATING, WAVEMETER_TUNED, MINIMA_LOCATED, CALCULATED_AND_VERIFIED each reached from their own condition
+ENG-07 | Stages | Actions follow physics | no minimum can be recorded with the source off; no submit without a frequency record
+ENG-08 | Channel | Carriage backlash 0.02 mm | two moves from the same side keep exact spacing; a reversal shifts the true position by 0.03 mm for a 0.01 mm back-step
+ENG-09 | Channel | Vernier | 12.3449 mm reads 12.34 mm
+ENG-10 | Channel | Repeatability | same seed and event give the same reading; next event differs; ideal profile returns the true value
+ENG-11 | Channel | Reading noise, 4000 draws | mean within 0.05 mV of true; spread within 6 % of the configured value
+ENG-12 | Channel | Frequency wander | never beyond 0.02 % over 5000 s; exactly 0 in ideal profile
+[/TABLE]
+### No dead controls (ENG-13 to ENG-23)
+Each test builds a working bench, nudges one control by 2 % of its range (or flips a switch) and demands that at least one of the outputs the control claims to affect has changed. A control with an empty list also fails the schema (ENG-31).
+[TABLE]
+ID | Control | Outputs it must change
+ENG-13 | beamV | oscillating, freq_Hz, sourcePower_W, detectorV_V
+ENG-14 | repellerV | oscillating, freq_Hz, sourcePower_W, detectorV_V
+ENG-15 | amOn | acAmplitude_V, dcLevel_V
+ENG-16 | isolatorReversed | incidentPower_W, detectorV_V
+ENG-17 | wavemeterDrum_mm | wavemeterT, dip_dB, incidentPower_W, detectorV_V
+ENG-18 | attenuatorDial_dB | incidentPower_W, detectorV_V
+ENG-19 | carriage_mm | detectorV_V, probePower_W
+ENG-20 | probeDepth | probePower_W, detectorV_V
+ENG-21 | detectorPlunger_mm | detectorV_V
+ENG-22 | shortPos_mm | xLoad_mm, detectorV_V
+ENG-23 | Legacy bug | beam voltage 300 V to 270 V changes source power, frequency and the detector reading
+[/TABLE]
+### Session, grader, report and config
+[TABLE]
+ID | Area | Case | Expected result
+ENG-24 | Session | Replay the log with the same seed | outputs, recorded minima and stage identical; seed 4243 gives a different bench
+ENG-25 | Session | 30 student seeds | more than 8 distinct klystron frequencies, all between 8.8 and 9.8 GHz
+ENG-26 | Session | Faults | reversed isolator cuts the detector signal below 0.02 % of its good value (40 dB); unbolted flanges give 0 V
+ENG-27 | verify | True answer, +1 %, +3 % on lambda_g | gold; pass; fail
+ENG-28 | verify | Classic mistakes | lambda-g-half, fc-is-guide-frequency, units, arithmetic, and with a still-tuned wavemeter and mixed approach directions wavemeter-not-detuned and backlash-approach
+ENG-29 | verify | Gold band | uncertainty on fc equals the combination of 2.055 x frequency and 1.055 x lambda_g terms; three times it stays under the 2.0 % spec band
+ENG-30 | Report | A completed session | header carries seed 99; two readings; four checks; fc matches; CSV begins with the seed and has two reading rows; the log hash changes when a knob changes
+ENG-31 | Config | config.json against its schema | valid; empty affects, missing provenance and an fc tolerance of 50 % each fail
+ENG-32 | verify | Remaining hints, and a correct answer | lambda_g doubled, fc equal to f, lambda_g below or equal to lambda_0, frequency 3 % off, a minimum 3 mm from a true null each give their own hint code; a correct answer with good minima gives no hint
+[/TABLE]
+The schema case is the gate for the rule that a placeholder number may not enter without a provenance note.
+## Statistical validation (MC-01 to MC-06)
+A scripted student works the real controls of the real Session, reads only the noisy meter and submits numbers; 300 seeds per scenario show whether the grader treats a correct procedure fairly. Run with npm run mc (script tools/montecarlo.ts, student in tools/student.ts).
+The student sweeps the repeller for the mode, parks the carriage at the strongest antinode, tunes the plunger, sets the attenuator to about 70 % of the meter range, finds the wavemeter dip, locates nulls and types the results.
+[TABLE]
+ID | Scenario | Runs used | lambda_g error, % | fc error, % | Pass | Gold | Hints seen | Acceptance
+MC-01 | Ideal profile, equal-level, same side | 300 | 0.00 +/- 0.01 | 0.00 +/- 0.01 | 100 % | 100 % | none | pass 100 %; sd under 0.05 %
+MC-02 | Lowest reading, same side, 2 nulls | 300 | 0.08 +/- 0.62 | 0.07 +/- 0.63 | 98.7 % | 77.3 % | minimum-misplaced, 136 runs | pass at least 95 %; hint fires for the misplaced nulls
+MC-03 | Equal-level, same side, 2 nulls (recommended) | 300 | 0.00 +/- 0.23 | -0.01 +/- 0.24 | 100 % | 100 % | none | pass at least 99 % (CI gate); no hints; sd within the budget
+MC-04 | Equal-level, alternating sides | 300 | 0.56 +/- 0.23 | 0.54 +/- 0.24 | 100 % | 80.7 % | backlash-approach, 300 runs | pass at least 99 %; hint fires every time
+MC-05 | Equal-level, same side, 3 nulls | 223 | 0.00 +/- 0.12 | -0.01 +/- 0.15 | 100 % | 100 % | none | pass at least 99 %; sd under 0.15 %
+MC-06 | As MC-04 with backlash set to 0 | 300 | 0.74 +/- 0.22 | 0.73 +/- 0.25 | 100 % | 50 % | backlash-approach, 300 runs | pass at least 99 %
+[/TABLE]
+MC-05 uses 223 of 300 students because the scripted student scans only 40 to 110 mm and 77 found fewer than three nulls; those runs are skipped, not failed.
+### What the numbers must show
+Fair grading. Every procedure a competent student would use passes at least 99 % of the time against the 1.5 % and 2.0 % bands.
+Budget matches reality. Observed scatter stays at or below the analytic budget: lambda_g 0.23 % against 0.26 %, fc 0.24 % against 0.29 %. If observed scatter exceeds the budget, the gold band is too tight and must not ship.
+Frequency read. Frequency error is 0.00 +/- 0.06 % in every realistic scenario.
+Hints fire for the right cause. MC-03 and MC-05 show no hint; MC-04 and MC-06 show the approach-direction hint in all 300 runs.
+The script enforces only the MC-03, MC-04 and MC-06 pass rate (equal-level procedures below 99 % exit with code 1). The remaining acceptance values are read from the output today; turning them into assertions is a week 7 task.
+## UI, keyboard and accessibility tests (UI-01 to UI-14)
+The browser page today is a prototype: one multi-turn beam-voltage knob and the CRO canvas, both driven by a real Session. UI-01 to UI-06 run against it and pass. UI-07 to UI-14 are written for the full bench UI and are to be run as each part lands (weeks 5 to 8).
+Run the first six with node tools/uicheck.mjs (Playwright, Chromium, file://). Every case drives the page the way a student would: keys and pointer, never internal calls.
+[TABLE]
+ID | Case | Steps | Expected result | State
+UI-01 | Arrow key | Focus beam knob at 10 V, press Right | 11 V (one 1 V step); aria-valuenow follows | passes
+UI-02 | Shift + arrow | Press Shift+Right | +10 steps: 11 V to 21 V | passes
+UI-03 | Page key | From 0 V press PageUp | 10 V (page step) | passes
+UI-04 | Ends and clamp | Press End, Home, then PageUp 30 times | 300 V with aria-valuetext "300 V"; 0 V; stays at 300 V | passes
+UI-05 | CRO draws, within budget | Run 1.5 s with source on, AM on | canvas has painted pixels; frame work median 0.3 ms, 95th percentile 0.4 ms (budget 16 ms) | passes on desktop; repeat on a mid-range phone
+UI-06 | No page errors | Watch console and page errors during UI-01 to UI-05 | none | passes
+UI-07 | Every control reachable | Tab through the page | all 10 controls from config.json take focus once, in signal-path order, with a visible focus ring | specified
+UI-08 | Fine controls | Carriage vernier: Right, Shift+Right, PageUp | +0.01 mm, +0.10 mm, +1 mm; readout always shows two decimals | specified
+UI-09 | CRO follows physics | Raise attenuator by 10 dB; tune wavemeter to the dip; switch AM off | trace falls with attenuation; a visible dip of 1.5 to 3.0 dB at resonance; AM off gives a flat DC line | specified
+UI-10 | Ideal and Realistic switch | Read the same carriage position five times in each profile | Ideal: five identical values; Realistic: values scatter and stay within noise limits | specified
+UI-11 | Faults are visible and explained | Unbolt one flange; reverse the isolator | loose flange: flat trace and a message naming the joint; reversed isolator: signal drops by about 40 dB with a message | specified
+UI-12 | Accessibility scan | axe-core on every screen; contrast check; screen-reader pass | no serious or critical violations; text contrast at least 4.5 : 1; live region announces settled values, not every frame | specified
+UI-13 | Viewports | Open at 360 x 640, 768 x 1024, 1280 x 900 | no horizontal scroll; every control reachable; nothing clipped | specified
+UI-14 | Reload and reset | Reload with the same seed; press reset | same seed reproduces the same bench; reset clears the log and returns to UNASSEMBLED | specified
+[/TABLE]
+### Pass rule
+A UI case passes only when it is done with the keyboard alone as well as with the pointer. A case that works only with a mouse is a failure of UI-07, whichever case found it.
+## Offline, packaging and Virtual Labs tests (PKG-01 to PKG-08)
+These cases prove the lab ships as one offline file and survives the Virtual Labs build. Seven have been run and pass; PKG-08 is the template's own Node 16 job, which has not been run yet.
+[TABLE]
+ID | Case | How | Expected result | State
+PKG-01 | One self-contained file | tools/publish/publish.mjs after npm run build | no <script src>, no remote <link>; otherwise the copy is refused | passes
+PKG-02 | No external address | same script scans the bundle | no http(s) URL other than the W3C XML namespace | passes
+PKG-03 | Size budget | same script | at most 400 kB; measured 27.5 kB (11 kB gzipped) | passes
+PKG-04 | Works offline from file:// | node tools/filecheck.mjs, all web requests blocked | zero network attempts, no page error, canvas painted | passes
+PKG-05 | Real template build | npm run build-exp in ph3-lab-mgmt over a template copy holding our file | finishes with "Build Complete" (run on Node 22) | passes
+PKG-06 | Build changes nothing of ours | compare built simulation/index.html with ours | one difference: <script src="../assets/js/iframeResize.js"> appended | passes
+PKG-07 | Renders in the Virtual Labs page | node tools/vlcheck2.mjs <build dir> | simulation.html embeds our page; knob and canvas present; the iframe makes no external request (its only request is the same-origin iframeResize.js) | passes
+PKG-08 | Template workflow on Node 16 | push to the template's testing branch | deployment-script.yml (Node 16) builds and publishes gh-pages without compiling our code | specified
+[/TABLE]
+### Known limits of these cases
+The template's own host page (simulation.html) loads Bootstrap, SweetAlert, web fonts and an analytics script from CDNs and tries to register a service worker. PKG-02 and PKG-07 therefore cover our bundle and our iframe, not the host page.
+A local static server returns 404 for the template's rating plugin path. That comes from the template and is not a failure of this lab.
+PKG-05 and PKG-06 must be repeated whenever the template or ph3-lab-mgmt changes, because both are outside this repository.
+## Student acceptance and fault injection (UAT-01 to UAT-10, FI-01 to FI-14)
+The lab is accepted when a person who has not seen the code finishes the experiment with the keyboard alone and every deliberate mistake produces the right explanation. Run UAT on the full bench UI with a fixed seed so two testers see the same bench.
+### Acceptance script
+[TABLE]
+ID | Step | Tester does | Must observe
+UAT-01 | Assemble | Place the six parts in the order klystron, isolator, frequency meter, attenuator, slotted section, short; bolt every flange | task "Assemble the bench" completes; stage ASSEMBLED
+UAT-02 | Wrong order | Swap the isolator and the frequency meter | message says the order is wrong and why; no signal on the CRO
+UAT-03 | Find the mode | Beam 300 V; sweep repeller; AM on | oscillation window near -197 V to -215 V, peak near -205 V; CRO shows a 1 kHz square wave that rises and falls with repeller voltage
+UAT-04 | Beam voltage matters | Lower beam to 250 V without touching the repeller | power falls and the best repeller setting moves to a larger magnitude
+UAT-05 | Frequency | Tune the frequency meter to the dip (at least 1.0 dB), read the drum, record f, then detune | f within 0.5 % of the true frequency; dip visible on the CRO
+UAT-06 | Minima | Approach every null from the same side; record two or more minima at least 5 mm apart | each recorded position within 1.0 mm of a true null
+UAT-07 | Calculate | Work out lambda_g as twice the spacing, lambda_0 as c over f, and fc from the formula; submit | lambda_g within 1.5 % and fc within 2.0 % of the truth: stage CALCULATED_AND_VERIFIED
+UAT-08 | Known answer | Use a bench whose frequency is 9.4 GHz | lambda_g 44.51 mm (spacing 22.26 mm), lambda_0 31.89 mm, fc 6.557 GHz
+UAT-09 | Report | Download the report and the CSV | seed, bench steps, raw table, calculated values and percent errors present; the same log gives the same report hash
+UAT-10 | Keyboard only | Do UAT-01 to UAT-09 without a pointer | every step possible; focus always visible; no keyboard trap
+[/TABLE]
+### Fault injection
+Each row plants one mistake and checks the physical effect or the hint. The last column says where it is covered by an automated test today.
+[TABLE]
+ID | Mistake | Expected effect or hint | Automated
+FI-01 | Isolator reversed | signal about 40 dB lower | ENG-26
+FI-02 | A flange left loose | no signal; flange-loose diagnostic | ENG-03, ENG-26
+FI-03 | Beam below 150 V, or zero | no oscillation | CORE-08, CORE-09
+FI-04 | Positive repeller voltage | no oscillation | CORE-09
+FI-05 | Wavemeter left on the dip while recording a minimum | wavemeter-not-detuned | ENG-28
+FI-06 | Minima approached from alternating sides | backlash-approach | ENG-28, MC-04
+FI-07 | lambda_g entered as the spacing (no doubling) | lambda-g-half | ENG-28
+FI-08 | lambda_g doubled twice | lambda-g-double | ENG-32
+FI-09 | fc entered as c over lambda_g | fc-is-guide-frequency | ENG-28
+FI-10 | fc entered as the operating frequency | fc-is-f | ENG-32
+FI-11 | mm entered as m, or GHz as Hz | units | ENG-28
+FI-12 | fc not following from the student's own f and lambda_g | arithmetic | ENG-28
+FI-13 | lambda_g shorter than lambda_0, or equal to it | lambda-g-shorter-than-lambda0, lambda-g-is-lambda0; no fc | ENG-32
+FI-14 | Frequency read wrongly, or a minimum 3 mm from a true null | frequency, minimum-misplaced | ENG-32, MC-02
+[/TABLE]
+Every hint names a physical cause and a remedy, never only "wrong". A tester reads each message once and records whether a student could act on it.
+## Traceability, exit criteria and known gaps
+Every requirement from the specification maps to at least one test; several still rest on specified cases that cannot run until the full bench UI exists.
+[TABLE]
+Requirement | Tests | Covered by a run today
+No lookup tables: values come from continuous models | CORE-10, CORE-07, ENG-23 | yes
+No dead controls: every knob changes the simulation | ENG-13 to ENG-23, ENG-31, UI-07 | model side yes; UI side specified
+One page, one session, no stray state | ENG-24, UI-14 | model side yes; reload and storage specified
+Offline, no CDN | PKG-01 to PKG-04, PKG-07 | yes
+Tolerance-based checking with reasons | ENG-27 to ENG-29, ENG-32, MC-01 to MC-06, FI-01 to FI-14 | yes
+Dynamic report | ENG-30, UAT-09 | CSV and model yes; PDF not built
+Same seed, same bench, same report | CORE-20 to CORE-24, ENG-10 to ENG-12, ENG-24, ENG-30 | yes
+Physics correct (Pozar, IITR anchor) | CORE-01 to CORE-19, UAT-08 | yes
+Assembly order and stage machine | ENG-01 to ENG-07, UAT-01, UAT-02 | model side yes
+Noise: wander 0.02 %, backlash 0.02 mm, vernier 0.01 mm | ENG-08 to ENG-12 | yes
+Accessibility, WCAG AA | UI-01 to UI-04, UI-07, UI-12, UI-13, UAT-10 | knob keys only
+Virtual Labs compatibility | PKG-05 to PKG-08 | PKG-05 to PKG-07 yes
+[/TABLE]
+### Exit criteria
+The lab may ship when all of these hold:
+npm run ci exits 0: strict typecheck, all 56 unit tests, the Monte Carlo gate, the build.
+MC-03 and MC-05 show a pass rate of at least 99 % and no hints; observed scatter is at or below the analytic budget.
+PKG-01 to PKG-08 pass, with PKG-05 and PKG-06 repeated on the current template.
+UI-01 to UI-14 pass at all three viewports, and UI-12 shows no serious or critical accessibility violation.
+Two testers complete UAT-01 to UAT-10 keyboard-only, and every FI row gives a hint a student can act on.
+No open failure in any test; a skipped test needs a written reason.
+### Known gaps
+UI is a prototype. Today the page has one beam knob and the CRO; UI-07 to UI-14 and UAT cannot run until the SVG bench and the other controls exist (weeks 5 to 8).
+No PDF yet. Only the report model and CSV are tested; add a PDF test (text present, seed printed, file opens) when the exporter lands.
+Storage rule is untested. Nothing yet fails the build if code touches localStorage; add a CI search of packages/ for it.
+Noise values are placeholders. The tests prove the mechanics (repeatable, bounded, correct spread), not that the numbers match a real bench. Calibrate against a real session.
+Phone speed unmeasured. The 0.3 ms frame figure is from a desktop; measure on a mid-range phone.
+Some MC thresholds are read, not asserted. Only the equal-level pass rate stops the build today.
+Node 16 job not run. PKG-08 needs a push to the template's testing branch.
