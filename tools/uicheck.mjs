@@ -1,5 +1,5 @@
 /**
- * UI-01 .. UI-14: browser acceptance cases from the test suite.
+ * UI-01 .. UI-15: browser acceptance cases from the test suite.
  *
  * Every case drives the page the way a student would - keys and pointer, never internal calls -
  * and the page is opened from file:// so the offline rule is exercised at the same time.
@@ -458,6 +458,33 @@ async function bringUp(page) {
     sameBench && stage.trim().startsWith('UNASSEMBLED') && rows === 0 && placed === 0 && beam === 0,
     `seed ${seed1} -> ${seed2}, reading ${v1} -> ${v2}, after reset stage "${stage.trim()}", ${placed} parts, ${rows} rows, beam ${beam} V`,
   );
+  await ctx.close();
+}
+
+// -------------------------------------------------------------- UI-15 (teaching CRO display)
+{
+  const { ctx, page } = await freshPage({ width: 360, height: 640 });
+  const face = page.locator('.scope-face');
+  const gain = face.getByRole('slider', { name: 'CRO volts per division' });
+  const time = face.getByRole('slider', { name: 'CRO time per division' });
+  const integrated = await page.locator('.scope-instrument').evaluateAll((instruments) => {
+    const instrument = instruments[0];
+    const screen = instrument?.querySelector('.scope-face canvas[data-role="cro"]');
+    return instruments.length === 1 && screen &&
+      screen.getBoundingClientRect().width >= instrument.getBoundingClientRect().width * 0.9 &&
+      [...document.querySelectorAll('select[data-role^="scope-"], input[data-role^="scope-"], button[data-action^="scope-"]')]
+        .every((control) => instrument.contains(control));
+  });
+  let adjusts = false;
+  if (integrated && await gain.count() === 1 && await time.count() === 1) {
+    await gain.press('Home');
+    await gain.press('ArrowRight');
+    await time.press('End');
+    adjusts = await page.locator('[data-role="scope-vdiv"]').inputValue() === '0.001' &&
+      await page.locator('[data-role="scope-tdiv"]').inputValue() === '0.002' &&
+      !await page.locator('[data-role="scope-auto-range"]').isChecked();
+  }
+  record('UI-15', 'CRO screen fills the instrument width and its integrated dials work at 360 px', integrated && adjusts);
   await ctx.close();
 }
 

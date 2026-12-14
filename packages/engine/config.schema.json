@@ -72,7 +72,8 @@
                 "v0Threshold_V",
                 "powerExponent",
                 "modeRolloff",
-                "nMax"
+                "nMax",
+                "beamGun"
               ],
               "properties": {
                 "anchor": {
@@ -92,7 +93,17 @@
                 "v0Threshold_V": { "type": "number", "minimum": 0 },
                 "powerExponent": { "type": "number", "exclusiveMinimum": 0 },
                 "modeRolloff": { "type": "number", "minimum": 0 },
-                "nMax": { "type": "integer", "minimum": 1 }
+                "nMax": { "type": "integer", "minimum": 1 },
+                "beamGun": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["emittingArea_mm2", "gap_mm", "provenance"],
+                  "properties": {
+                    "emittingArea_mm2": { "type": "number", "exclusiveMinimum": 0 },
+                    "gap_mm": { "type": "number", "exclusiveMinimum": 0 },
+                    "provenance": { "type": "string", "minLength": 1 }
+                  }
+                }
               }
             }
           ]
@@ -241,6 +252,7 @@
           "id": { "type": "string", "minLength": 1 },
           "title": { "type": "string", "minLength": 1 },
           "stage": { "$ref": "#/definitions/stageName" },
+          "steps": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
           "minDip_dB": { "type": "number", "exclusiveMinimum": 0 },
           "minRecords": { "type": "integer", "minimum": 1 },
           "minSeparation_mm": { "type": "number", "exclusiveMinimum": 0 }
@@ -303,6 +315,8 @@
         "oscillating",
         "freq_Hz",
         "sourcePower_W",
+        "supplyCurrent_A",
+        "klystronMode",
         "wavemeterT",
         "dip_dB",
         "incidentPower_W",
@@ -322,7 +336,7 @@
       "properties": {
         "id": { "type": "string", "minLength": 1 },
         "component": { "type": "string", "minLength": 1 },
-        "kind": { "enum": ["knob", "switch", "drum", "vernier"] },
+        "kind": { "enum": ["knob", "switch", "drum", "vernier", "mode"] },
         "label": { "type": "string", "minLength": 1 },
         "unit": { "type": "string" },
         "min": { "type": "number" },

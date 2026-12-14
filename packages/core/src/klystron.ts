@@ -1,3 +1,5 @@
+import { ELECTRON_MASS_kg, ELEMENTARY_CHARGE_C, EPSILON_0_F_per_m } from './constants';
+
 /**
  * Reflex klystron, modelled from the transit-time condition rather than from a table.
  *
@@ -29,6 +31,8 @@ export interface KlystronParams {
   /** P_n ~ (Na/N)^modeRolloff: higher modes are weaker. */
   modeRolloff: number;
   nMax: number;
+  /** Electron-gun dimensions for the planar, space-charge-limited model. */
+  beamGun?: { emittingArea_m2: number; gap_m: number };
 }
 
 export interface KlystronState {
@@ -45,12 +49,19 @@ const OSC_MIN_W = 1e-6;
 export class ReflexKlystron {
   private readonly kc: number;
   private readonly sTheta: number;
+  private readonly perveance_A_per_V32: number;
 
   constructor(readonly p: KlystronParams) {
     const Na = p.anchor.n + 0.75;
     this.kc = ((p.anchor.vrMag_V + p.anchor.v0_V) * Na) / Math.sqrt(p.anchor.v0_V);
     // Mode width expressed as a fraction of the transit parameter, so it scales with the mode.
     this.sTheta = (p.sigmaAnchor_V * Na) / (p.anchor.vrMag_V + p.anchor.v0_V);
+    const gun = p.beamGun;
+    if (gun && (!Number.isFinite(gun.emittingArea_m2) || gun.emittingArea_m2 <= 0 || !Number.isFinite(gun.gap_m) || gun.gap_m <= 0)) {
+      throw new RangeError('The electron gun requires a positive emitting area and gap.');
+    }
+    this.perveance_A_per_V32 = gun ? (4 / 9) * EPSILON_0_F_per_m *
+      Math.sqrt((2 * ELEMENTARY_CHARGE_C) / ELECTRON_MASS_kg) * (gun.emittingArea_m2 / gun.gap_m ** 2) : 0;
   }
 
   /** Signed repeller voltage at the centre of mode n for beam voltage V0, or null if unreachable. */
@@ -82,14 +93,21 @@ export class ReflexKlystron {
     );
   }
 
+  /** Child–Langmuir law for a planar gun. This is the beam current, separate from heater current. */
+  supplyCurrent_A(v0_V: number): number {
+    if (!Number.isFinite(v0_V) || v0_V <= 0) return 0;
+    return this.perveance_A_per_V32 * v0_V ** 1.5;
+  }
+
   /** v0_V >= 0 beam voltage; vr_V <= 0 repeller voltage as set on the supply dial. */
-  state(v0_V: number, vr_V: number): KlystronState {
+  state(v0_V: number, vr_V: number, selectedMode?: number): KlystronState {
     if (v0_V <= 0 || vr_V >= 0) return OFF;
     let total = 0;
     let best = 0;
     let bestN: number | null = null;
     let bestVc = 0;
     for (let n = 0; n <= this.p.nMax; n++) {
+      if (selectedMode !== undefined && selectedMode !== n) continue;
       const vc = this.modeCentre_V(n, v0_V);
       if (vc === null) continue;
       const s = this.sigma_V(n, v0_V);

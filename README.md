@@ -13,6 +13,25 @@ self-contained HTML file** that runs from `file://`.
 
 ## Quick start
 
+### Server-backed bench
+
+Run `npm run build:hosted` and `npm start`, then open [the local lab](http://127.0.0.1:5174). Node 20 or newer is required. `LAB_PORT` and `LAB_DATA_DIR` override the local port and the storage directory (`.bench-data` by default). This mode uses a same-origin API and a browser session cookie to restore a run after reload. The server stores a revision, the calibration configuration, and the deterministic event log per session. Reset starts a fresh experiment within the current session. The built-in file store is intended for a single server process.
+
+The server uses the same `Session` and `solveBench()` engine as the offline release. It validates instrument actions and returns readings, observations, and report data. The beam-supply meter shows the calculated Child–Langmuir current, proportional to emitting area and beam voltage to the power of 3/2, and inversely proportional to the square of the gun gap. The two electron-gun dimensions are configurable simulation assumptions pending hardware calibration. `GET /api/config` exposes the configuration, `POST /api/session` starts or restores a session, and `POST /api/session/actions` applies an ordered batch against a session revision.
+
+### CRO and student guidance
+
+The [Virtual School Oscilloscope](https://github.com/greencushion/virtual-oscilloscope) provides the model for the scope controls and measurement bar. The [IIT Kharagpur experiment](https://github.com/virtual-labs/exp-oscilloscope-iitkgp) provides the academic workflow reference. The [WebAudioOscilloscope rendering notes](https://github.com/NielsLeenheer/WebAudioOscilloscope/blob/main/RENDERING.md) informed the trace halo. The original Canvas implementation uses the bench’s single detector channel. Its spectrum represents the 1 kHz modulation envelope. The step panel tracks progress from the engine and uses instructions from the experiment configuration.
+
+| Reference considered | Fit for this bench |
+| --- | --- |
+| [Virtual School Oscilloscope](https://github.com/greencushion/virtual-oscilloscope) | Closest to the existing single-file Canvas design. Its front-panel organization, cursor controls, freeze, and measurement bar are useful. The repository documents simplified coupling and no simulated trigger. |
+| [IIT Kharagpur scope experiment](https://github.com/virtual-labs/exp-oscilloscope-iitkgp) | Best match for the academic procedure and familiarisation workflow. The repository distributes its own code under AGPL-3.0. |
+| [S.P.H.E.R.E.](https://github.com/cssofny2/sphere-control-room-v2) | Useful example of an embeddable metrology lab. The reviewed documentation describes a VNA and an app-wide React stack. |
+| [WaveSense](https://github.com/hnajjar3/WaveSense) | Useful for streamed measurements and spectral displays. Its hardware-oriented WebSockets and separate PSD service add dependencies beyond this bench’s generated detector signal. |
+
+### Offline Virtual Labs build
+
 ```bash
 npm install
 npm run dev            # live dev server at http://localhost:5173

@@ -12,9 +12,8 @@
  */
 import './styles.css';
 import {
-  Session,
   parseConfig,
-  buildReport,
+  type BenchAction,
   toCsv,
   type ExperimentConfig,
   type ControlConfig,
@@ -26,11 +25,14 @@ import {
 } from '@lab/engine';
 import { hashString } from '@lab/core';
 import { mountKnob, type KnobHandle } from './knob';
-import { drawScope, type ScopeSettings } from './cro';
-import { CATALOG, CRO, CRO_IMG, DETECTOR_IMG, BENCH_W, BENCH_H, TABLE_Y, type CatalogEntry } from './catalog';
+import { mountScope, scopeControls } from './scope-panel';
+import { connectedBench, localBench, type BenchClient } from './bench-client';
+import { CATALOG, DETECTOR_IMG, BENCH_W, BENCH_H, TABLE_Y, type CatalogEntry } from './catalog';
 import rawConfig from '../../../experiments/cutoff-frequency/config.json';
 
-const CFG: ExperimentConfig = parseConfig(rawConfig);
+declare const __LAB_HOSTED__: boolean;
+
+let CFG: ExperimentConfig = parseConfig(rawConfig);
 
 const COMPONENT_LABEL = new Map<string, string>(
   (rawConfig as { components: Array<{ id: string; label: string }> }).components.map((c) => [c.id, c.label]),
@@ -50,13 +52,15 @@ const OUTPUT_LABELS: Record<string, string> = {
   dip_dB: 'dip',
   probePower_W: 'probe power',
   xLoad_mm: 'load plane',
+  klystronMode: 'active mode',
+  supplyCurrent_A: 'supply current',
 };
 
 /** The reference bench, used by "Quick assemble". Signal order. */
 const DEFAULT_CHAIN = ['klystron', 'isolator', 'wavemeter', 'attenuator', 'slotted', 'short'];
 
 const GAP = 26; // minimum clearance between two parts on the bench, in bench units (room for a cable)
-const CRO_X = BENCH_W - CRO.w - 14;
+const BENCH_RIGHT = 960; // right edge of the tabletop in the bench illustration
 const pct = (v: number, of: number): string => `${((v / of) * 100).toFixed(3)}%`;
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 
@@ -81,52 +85,88 @@ interface Wire {
 }
 
 class Lab {
-  private seed = initialSeed();
+
   private profile: NoiseProfile = 'realistic';
-  private session!: Session;
   private items: Item[] = [];
   private wires: Wire[] = [];
   /** Component whose OUTPUT port is armed, waiting for an input port to be chosen. */
   private pending: string | null = null;
   private checkMsg = '';
-  /** Logical bench clock (seconds), not wall-clock, so the same actions reproduce the same readings. */
-  private t = 0;
   private knobs = new Map<string, KnobHandle>();
-  private scope: ScopeSettings = { voltsPerDiv: 0.05, timePerDiv_s: 0.0005, coupling: 'DC' };
+  private refreshScope = (): void => {};
+  private guideStage: StageName | null = null;
   private frameTimes: number[] = [];
   private lastAnnounce = new Map<string, { v: number; at: number }>();
-  private studentId = 'demo-student';
   private benchEl!: HTMLElement;
   private drag: { id: string; offX: number } | null = null;
   private gesture: { from: string; sx: number; sy: number; moved: boolean } | null = null;
 
-  constructor(private root: HTMLElement) {
-    this.session = new Session(CFG, this.seed, this.profile);
+  constructor(private root: HTMLElement, private seed: number, private bench: BenchClient) {
+    this.restoreBench();
+
     this.renderShell();
     this.renderPalette();
     this.renderBench();
     this.renderPanels();
     this.render();
-    this.startScope();
+    this.refreshScope = mountScope(this.root, () => ({
+      ac_V: this.bench.view.outputs.acAmplitude_V,
+      dc_V: this.bench.view.outputs.dcLevel_V,
+      amOn: this.bench.view.controls['amOn'] === true,
+    }), (ms) => {
+      this.frameTimes.push(ms);
+      if (this.frameTimes.length > 200) this.frameTimes.shift();
+      this.publishFrameStats();
+    });
+    const current = this.root.querySelector<HTMLElement>('.scope-monitor');
+    const compact = this.root.querySelector<HTMLElement>('[data-role="compact-current"]');
+    if (current && compact) {
+      const visibility = new IntersectionObserver(([entry]) => {
+        if (entry) compact.hidden = entry.intersectionRatio >= 0.9;
+      }, { threshold: 0.9 });
+      visibility.observe(current);
+    }
   }
 
   // ---- session sync --------------------------------------------------------
 
-  private tick(): number {
-    return (this.t += 0.25);
+  private restoreBench(): void {
+    let x = 10;
+    this.items = this.bench.view.components.map(({ id }) => {
+      const item = { id, x };
+      x += this.widthOf(id) + GAP;
+      return item;
+    });
+    this.wires = this.bench.view.links.map(({ from, to, bolted }) => ({ from, to, bolted }));
+    this.profile = this.bench.view.profile;
   }
 
-  /** Tell the engine what is on the bench and how it is wired. Positions are view state, not sent. */
+  private dispatch(actions: BenchAction[], after?: () => void): void {
+    this.bench.dispatch(actions, (error) => {
+      const status = this.root.querySelector<HTMLElement>('[data-role="service-status"]');
+      if (status) status.textContent = error ?? '';
+      if (error) {
+        this.restoreBench();
+        this.renderPalette();
+        this.renderBench();
+        this.renderPanels();
+        this.announce(error, true);
+      }
+      this.profile = this.bench.view.profile;
+      this.render();
+      if (!error) after?.();
+    });
+  }
+
+  /** Layout coordinates stay in the UI. The engine receives the physical connections. */
   private emitBench(): void {
     const comps: PlacedComponent[] = this.items.map((i) => ({ id: i.id, kind: kindOf(i.id) }));
     const links: Link[] = this.wires.map((w) => ({ from: w.from, to: w.to, bolted: w.bolted }));
-    this.session.do({ type: 'place', components: comps }, this.tick());
-    this.session.do({ type: 'link', links }, this.tick());
+    this.dispatch([{ type: 'place', components: comps }, { type: 'link', links }]);
   }
 
   private setControl(id: string, value: number | boolean): void {
-    this.session.do({ type: 'control', id, value }, this.tick());
-    this.render();
+    this.dispatch([{ type: 'control', id, value }]);
   }
 
   /** Placement or wiring changed: tell the engine and refresh everything that depends on it. */
@@ -145,13 +185,13 @@ class Lab {
   }
 
   private isFree(id: string, x: number, w: number): boolean {
-    if (x + w + GAP > CRO_X) return false; // the scope stands at the right-hand end
+    if (x + w + GAP > BENCH_RIGHT) return false;
     return this.items.every((o) => o.id === id || x + w + GAP <= o.x || x >= o.x + this.widthOf(o.id) + GAP);
   }
 
   /** The free spot closest to `want`, so dropping a part on another one nudges it aside. */
   private nearestFree(id: string, w: number, want: number): number {
-    const max = Math.max(4, CRO_X - w - GAP);
+    const max = Math.max(4, BENCH_RIGHT - w - GAP);
     for (let d = 0; d <= BENCH_W; d += 4) {
       for (const s of d === 0 ? [0] : [d, -d]) {
         const x = clamp(want + s, 4, max);
@@ -223,7 +263,7 @@ class Lab {
   }
 
   private checkConnections(): void {
-    const top = this.session.topology;
+    const top = this.bench.view.topology;
     if (this.items.length === 0) this.checkMsg = 'Nothing is on the bench yet.';
     else if (top.ok && top.allBolted && top.chain)
       this.checkMsg = `Connections are correct: ${top.chain.map(labelOf).join(' → ')}.`;
@@ -238,32 +278,26 @@ class Lab {
   }
 
   private reset(): void {
-    this.session = new Session(CFG, this.seed, this.profile);
-    this.items = [];
-    this.wires = [];
-    this.pending = null;
-    this.checkMsg = '';
-    this.t = 0;
-    this.renderPalette();
-    this.renderBench();
-    this.renderPanels();
-    this.render();
-    this.announce('Bench reset. Place components to begin.', true);
+    this.dispatch([{ type: 'reset' }], () => {
+      this.restoreBench();
+      this.pending = null;
+      this.checkMsg = '';
+      this.lastAnnounce.clear();
+      this.renderPalette();
+      this.renderBench();
+      this.renderPanels();
+      this.render();
+      this.announce('Bench reset. Place components to begin.', true);
+    });
   }
 
-  private setProfile(p: NoiseProfile): void {
-    this.profile = p;
-    // The same actions replayed under the other noise profile: only the imperfections change.
-    this.session = Session.replay(CFG, this.seed, this.profile, this.session.log.slice());
-    this.renderPanels();
-    this.render();
+  private setProfile(profile: NoiseProfile): void {
+    this.dispatch([{ type: 'profile', profile }], () => this.renderPanels());
   }
 
   // ---- shell ---------------------------------------------------------------
 
   private renderShell(): void {
-    const croTop = TABLE_Y + 4 - CRO.h;
-    const s = CRO.screen;
     this.root.innerHTML = `
       <header class="topbar">
         <div class="brand">
@@ -285,7 +319,11 @@ class Lab {
       <div class="page">
         <div class="workspace">
           <aside class="sidebar">
-            <section class="panel">
+            <section class="panel guide-panel">
+              <h2>Experiment steps</h2>
+              <ol class="tasks" data-role="tasks"></ol>
+            </section>
+            <section class="panel palette-panel">
               <h2>Components</h2>
               <p class="menu-help">Click a part to put it on the bench, or drag it there.</p>
               <ul class="palette" data-role="palette"></ul>
@@ -294,13 +332,36 @@ class Lab {
                 <button class="primary" data-action="bolt-all">Quick assemble (demo)</button>
               </div>
             </section>
-            <section class="panel">
-              <h2>Tasks</h2>
-              <ul class="tasks" data-role="tasks"></ul>
-            </section>
           </aside>
 
           <div class="stage">
+            <section class="scope-dock scope-instrument" aria-label="Live oscilloscope and supply current">
+              <div class="scope-face">
+                <div class="scope-screen">
+                  <canvas data-role="cro" width="720" height="220" aria-label="Oscilloscope trace"></canvas>
+                  <i class="scope-cursor" data-role="scope-marker-a" hidden></i>
+                  <i class="scope-cursor" data-role="scope-marker-b" hidden></i>
+                </div>
+                <div class="scope-instrument-strip">
+                  <div class="scope-readings">
+                    <strong data-role="scope-measure"></strong>
+                    <span data-role="scope-scale"></span>
+                    <span data-role="scope-delta"></span>
+                  </div>
+                  <div class="scope-monitor">
+                    <span>Beam current <strong data-role="supply-current">0.000 mA</strong></span>
+                    <span data-role="active-mode">Source idle</span>
+                  </div>
+                  <div class="scope-primary">
+                    <div class="scope-adjustment"><div class="scope-dial" data-role="scope-dial-gain" title="CRO volts per division"></div><span>V/div</span></div>
+                    <div class="scope-adjustment"><div class="scope-dial" data-role="scope-dial-time" title="CRO time per division"></div><span>Time/div</span></div>
+                    <div class="scope-sweep"><button data-action="scope-run">Hold</button><span data-role="scope-status">Auto sweep</span></div>
+                  </div>
+                </div>
+              </div>
+              ${scopeControls}
+            </section>
+            <p class="service-status" data-role="service-status" role="status"></p>
             <section class="panel bench-panel">
               <h2>Test bench</h2>
               <div class="bench" data-role="bench">
@@ -328,12 +389,6 @@ class Lab {
                   <rect x="900" y="${TABLE_Y + 17}" width="22" height="${BENCH_H - TABLE_Y - 17}" fill="#b78d4f"/>
                 </svg>
                 <div class="bench-items" data-role="bench-items"></div>
-                <div class="cro-unit" style="left:${pct(CRO_X, BENCH_W)};top:${pct(croTop, BENCH_H)};width:${pct(CRO.w, BENCH_W)};height:${pct(CRO.h, BENCH_H)}">
-                  <img src="${CRO_IMG}" alt="Oscilloscope" draggable="false" />
-                  <canvas data-role="cro" width="400" height="320" aria-label="Oscilloscope trace"
-                    style="left:${(s[0]! * 100).toFixed(2)}%;top:${(s[1]! * 100).toFixed(2)}%;width:${((s[2]! - s[0]!) * 100).toFixed(2)}%;height:${((s[3]! - s[1]!) * 100).toFixed(2)}%"></canvas>
-                  <span class="item-label">Oscilloscope</span>
-                </div>
                 <svg class="bench-wires" viewBox="0 0 ${BENCH_W} ${BENCH_H}" preserveAspectRatio="none" data-role="wires"></svg>
               </div>
               <p class="bench-hint" data-role="hint" role="status"></p>
@@ -350,18 +405,10 @@ class Lab {
                 <div class="readout"><div class="v" data-role="power">0.0</div><div class="k">source power (mW)</div></div>
                 <div class="readout"><div class="v" data-role="carriage">0.00</div><div class="k">carriage (mm)</div></div>
               </div>
-              <div class="scope-settings">
-                <span class="scope-title">Oscilloscope</span>
-                <label>V/div
-                  <select data-role="scope-vdiv"><option value="0.02">0.02 V</option><option value="0.05" selected>0.05 V</option><option value="0.1">0.1 V</option></select>
-                </label>
-                <label>Time/div
-                  <select data-role="scope-tdiv"><option value="0.0002">0.2 ms</option><option value="0.0005" selected>0.5 ms</option><option value="0.001">1 ms</option></select>
-                </label>
-                <label>Coupling
-                  <select data-role="scope-coupling"><option value="DC" selected>DC</option><option value="AC">AC</option></select>
-                </label>
-                <button data-action="scope-run" hidden>Run</button>
+              <div class="calibration-readouts">
+                <span>Short travel <strong data-role="short-travel">0.00 mm</strong></span>
+                <span>Drum <strong data-role="drum-reading">0.00 mm</strong></span>
+                <span>Chart frequency <strong data-role="chart-frequency"></strong></span>
               </div>
             </section>
 
@@ -429,6 +476,7 @@ class Lab {
       </div>
 
       <footer class="footer">&copy; 2026 Virtual Labs &mdash; Slotted-Line Bench (WR-90 cutoff frequency). Equipment images: IIT Roorkee Virtual Labs.</footer>
+      <div class="compact-current" data-role="compact-current" hidden>Beam current <strong data-role="compact-current-value">0.000 mA</strong></div>
       <div data-role="live" aria-live="polite" class="sr-only"></div>
       <div id="report-view"></div>
     `;
@@ -451,13 +499,6 @@ class Lab {
     on('[data-action="export-csv"]', () => this.exportCsv());
     on('[data-action="export-report"]', () => this.exportReport());
 
-    const bind = (sel: string, fn: (v: string) => void): void => {
-      const el = this.root.querySelector<HTMLSelectElement>(sel);
-      el?.addEventListener('change', () => fn(el.value));
-    };
-    bind('[data-role="scope-vdiv"]', (v) => (this.scope.voltsPerDiv = Number(v)));
-    bind('[data-role="scope-tdiv"]', (v) => (this.scope.timePerDiv_s = Number(v)));
-    bind('[data-role="scope-coupling"]', (v) => (this.scope.coupling = v === 'AC' ? 'AC' : 'DC'));
 
     this.wireBench();
   }
@@ -753,9 +794,16 @@ class Lab {
     label.className = 'label';
     label.textContent = `${c.label}${c.unit ? ` (${c.unit})` : ''}`;
     wrap.appendChild(label);
-    const current = this.session.controlValue(c.id);
+    const current = this.bench.view.controls[c.id];
 
-    if (c.kind === 'switch') {
+    if (c.kind === 'mode') {
+      const select = document.createElement('select');
+      select.dataset['role'] = 'mode-select';
+      select.setAttribute('aria-label', c.label);
+      select.addEventListener('change', () => this.setControl(c.id, Number(select.value)));
+      wrap.appendChild(select);
+      this.renderModeChoices(select);
+    } else if (c.kind === 'switch') {
       const btn = document.createElement('button');
       btn.className = 'switch';
       btn.dataset['control'] = c.id;
@@ -787,14 +835,29 @@ class Lab {
           pageStep: c.pageStep ?? (c.step ?? 1) * 10,
           value: start,
           ...(c.turns !== undefined ? { turns: c.turns } : {}),
+          ...(c.id === 'shortPos_mm' ? { linear: true } : {}),
         },
         (v) => this.setControl(c.id, v),
       );
       this.knobs.set(c.id, handle);
+      if (c.id === 'shortPos_mm' || c.kind === 'drum') {
+        const zero = document.createElement('button');
+        zero.type = 'button';
+        zero.className = 'instrument-zero';
+        zero.textContent = c.kind === 'drum' ? 'Detune to zero' : 'Return to zero';
+        zero.addEventListener('click', () => {
+          const value = c.min ?? 0;
+          handle.set(value);
+          this.setControl(c.id, value);
+        });
+        wrap.appendChild(zero);
+      }
     }
     const aff = document.createElement('div');
     aff.className = 'affects';
-    aff.textContent = this.affectsText(c);
+    aff.textContent = c.id === 'shortPos_mm'
+      ? 'Slide the plunger horizontally. Hold Shift for fine motion.'
+      : c.kind === 'drum' ? 'Turn the drum. Hold Shift while dragging for fine tuning.' : this.affectsText(c);
     wrap.appendChild(aff);
     return wrap;
   }
@@ -802,44 +865,30 @@ class Lab {
   // ---- measurement actions -------------------------------------------------
 
   private recordFrequency(): void {
-    if (!this.session.allowed.recordFrequency) {
-      this.announce('The source must be oscillating before you can record a frequency.', true);
-      return;
-    }
-    const drum = this.session.num('wavemeterDrum_mm');
-    const fUser = this.session.models.wavemeter.nominalFreq_Hz(drum);
-    this.session.do({ type: 'recordFrequency', drum_mm: drum, f_user_Hz: fUser }, this.tick());
-    this.announce(`Frequency recorded: ${(fUser / 1e9).toFixed(4)} GHz at drum ${drum.toFixed(2)} mm.`, true);
-    this.render();
+    this.dispatch([{ type: 'recordFrequency' }], () => {
+      const f = this.bench.view.freq.at(-1);
+      if (f) this.announce(`Frequency recorded: ${(f.f_user_Hz / 1e9).toFixed(4)} GHz at drum ${f.drum_mm.toFixed(2)} mm.`, true);
+    });
   }
 
   private recordMinimum(): void {
-    if (!this.session.allowed.recordMinimum) {
-      this.announce('The source must be oscillating before you can record a minimum.', true);
-      return;
-    }
-    const x = this.session.num('carriage_mm');
-    this.session.do({ type: 'recordMinimum', x_mm: x }, this.tick());
-    this.announce(`Minimum recorded at ${x.toFixed(2)} mm.`, true);
-    this.render();
+    this.dispatch([{ type: 'recordMinimum' }], () => {
+      const reading = this.bench.view.readings.at(-1);
+      if (reading) this.announce(`Minimum recorded at ${reading.x_mm.toFixed(2)} mm.`, true);
+    });
   }
 
   private submit(): void {
     const f = this.readInput('f_Hz') * 1e9;
     const lg = this.readInput('lambdaG_m') * 1e-3;
     const fc = this.readInput('fc_Hz') * 1e9;
-    if (!Number.isFinite(f) || !Number.isFinite(lg) || !Number.isFinite(fc) || f <= 0 || lg <= 0) {
+    if (![f, lg, fc].every((v) => Number.isFinite(v) && v > 0)) {
       this.announce('Enter f, lambda_g and f_c as positive numbers before submitting.', true);
       return;
     }
-    if (!this.session.allowed.submit) {
-      this.announce('Record a valid frequency and at least two minima before submitting.', true);
-      return;
-    }
-    this.session.do({ type: 'submit', f_Hz: f, lambdaG_m: lg, fc_Hz: fc }, this.tick());
-    this.render();
-    const grade = this.session.submissions.at(-1)?.result.grade ?? 'fail';
-    this.announce(`Submitted. Grade: ${grade}.`, true);
+    this.dispatch([{ type: 'submit', f_Hz: f, lambdaG_m: lg, fc_Hz: fc }], () => {
+      this.announce(`Submitted. Grade: ${this.bench.view.submission?.result.grade ?? 'fail'}.`, true);
+    });
   }
 
   private readInput(name: string): number {
@@ -848,7 +897,7 @@ class Lab {
   }
 
   private exportCsv(): void {
-    const csv = toCsv(buildReport(this.session, this.studentId));
+    const csv = toCsv(this.bench.view.report);
     this.download(`slotted-line-${this.seed}.csv`, csv, 'text/csv');
   }
 
@@ -865,7 +914,7 @@ class Lab {
   }
 
   private exportReport(): void {
-    const model = buildReport(this.session, this.studentId);
+    const model = this.bench.view.report;
     const view = this.root.querySelector<HTMLElement>('#report-view');
     if (view) view.innerHTML = this.reportHtml(model);
     window.print();
@@ -874,19 +923,31 @@ class Lab {
   // ---- render --------------------------------------------------------------
 
   private render(): void {
-    const o = this.session.outputs(this.t);
-    const stage = this.session.stage;
+    const o = this.bench.view.outputs;
+    const stage = this.bench.view.stage;
     const set = (sel: string, text: string): void => {
       const el = this.root.querySelector(sel);
       if (el) el.textContent = text;
     };
     set('[data-role="stage"]', stage);
     set('[data-role="seed"]', String(this.seed));
-    const meterV = this.session.readMeter(this.t) * 1e3;
+    const meterV = this.bench.view.meter_V * 1e3;
     set('[data-role="meter-value"]', meterV.toFixed(2));
     set('[data-role="dip"]', o.dip_dB.toFixed(2));
     set('[data-role="power"]', (o.sourcePower_W * 1e3).toFixed(1));
-    set('[data-role="carriage"]', this.session.num('carriage_mm').toFixed(2));
+    const current = o.supplyCurrent_A < 1 ? `${(o.supplyCurrent_A * 1000).toFixed(3)} mA` : `${o.supplyCurrent_A.toFixed(4)} A`;
+    set('[data-role="supply-current"]', current);
+    set('[data-role="compact-current-value"]', current);
+    set('[data-role="active-mode"]', o.klystronMode === null ? 'Source idle' : `Mode ${o.klystronMode} active`);
+    const short_mm = Number(this.bench.view.controls['shortPos_mm']);
+    set('[data-role="short-travel"]', `${short_mm.toFixed(2)} mm`);
+    set('[data-role="drum-reading"]', `${Number(this.bench.view.controls['wavemeterDrum_mm']).toFixed(2)} mm`);
+    set('[data-role="chart-frequency"]', `${(this.bench.view.drumFrequency_Hz / 1e9).toFixed(4)} GHz`);
+    this.benchEl.style.setProperty('--short-shift', `${-short_mm / 6}px`);
+    const mode = this.root.querySelector<HTMLSelectElement>('[data-role="mode-select"]');
+    if (mode) this.renderModeChoices(mode);
+    this.refreshScope();
+    set('[data-role="carriage"]', Number(this.bench.view.controls['carriage_mm']).toFixed(2));
 
     const chk = this.root.querySelector<HTMLElement>('[data-role="check-result"]');
     if (chk) {
@@ -908,7 +969,7 @@ class Lab {
   private renderHint(stage: StageName): void {
     const el = this.root.querySelector<HTMLElement>('[data-role="hint"]');
     if (!el) return;
-    const top = this.session.topology;
+    const top = this.bench.view.topology;
     let msg: string;
     if (this.items.length === 0) msg = 'Choose equipment from the menu on the left and put it on the bench, one part at a time.';
     else if (this.pending) msg = `Now click the green INPUT port of the part that ${labelOf(this.pending)} should feed.`;
@@ -929,7 +990,7 @@ class Lab {
   }
 
   private updateActionAvailability(): void {
-    const a = this.session.allowed;
+    const a = this.bench.view.allowed;
     const dis = (sel: string, enabled: boolean): void => {
       const el = this.root.querySelector<HTMLButtonElement>(sel);
       if (el) el.disabled = !enabled;
@@ -942,11 +1003,11 @@ class Lab {
   private renderDiagnostics(): void {
     const host = this.root.querySelector<HTMLElement>('[data-role="diagnostics"]');
     if (!host) return;
-    const top = this.session.topology;
+    const top = this.bench.view.topology;
     const out: string[] = [];
     // A reversed isolator is NOT a topology fault: the physics is 40 dB of reverse loss, computed in
     // the model with no special case. The student is still told why the signal vanished.
-    if (this.session.bool('isolatorReversed')) {
+    if (this.bench.view.controls['isolatorReversed'] === true) {
       out.push(
         `<li class="warning" data-code="isolator-reversed"><span class="tag">Info</span>The isolator is reversed: about 40 dB of reverse loss, so the signal is buried in noise. Flip it back to pass power forward.</li>`,
       );
@@ -969,9 +1030,9 @@ class Lab {
     const host = this.root.querySelector<HTMLElement>('[data-role="observations"] tbody');
     if (!host) return;
     const rows: string[] = [];
-    for (const r of this.session.readings)
+    for (const r of this.bench.view.readings)
       rows.push(`<tr data-type="reading"><td>minimum</td><td>${r.x_mm.toFixed(2)}</td><td>${(r.reading_V * 1e3).toFixed(2)}</td><td></td><td>${r.t.toFixed(1)}</td></tr>`);
-    for (const f of this.session.freq)
+    for (const f of this.bench.view.freq)
       rows.push(`<tr data-type="frequency"><td>frequency</td><td>${f.drum_mm.toFixed(2)}</td><td>${(f.f_user_Hz / 1e9).toFixed(4)} GHz</td><td>${f.dip_dB.toFixed(2)}</td><td>${f.t.toFixed(1)}</td></tr>`);
     // One <tr> per observation (DOM contract); the empty message lives in a sibling note.
     host.innerHTML = rows.join('');
@@ -979,18 +1040,38 @@ class Lab {
     if (empty) empty.hidden = rows.length > 0;
   }
 
+  private renderModeChoices(select: HTMLSelectElement): void {
+    const selected = Number(this.bench.view.controls['klystronMode'] ?? -1);
+    const modes = this.bench.view.modes;
+    const options = [new Option('Automatic', '-1'), ...modes.map(({ mode, centre_V }) =>
+      new Option(`Mode ${mode} (near ${centre_V.toFixed(1)} V)`, String(mode)))];
+    if (selected >= 0 && !modes.some(({ mode }) => mode === selected)) {
+      const unavailable = new Option(`Mode ${selected} (outside repeller range)`, String(selected));
+      unavailable.disabled = true;
+      options.push(unavailable);
+    }
+    const key = options.map((option) => option.text).join('|');
+    if (select.dataset['choices'] !== key) {
+      select.dataset['choices'] = key;
+      select.replaceChildren(...options);
+    }
+    select.value = String(selected);
+  }
+
   private renderTasks(stage: StageName): void {
     const host = this.root.querySelector<HTMLElement>('[data-role="tasks"]');
-    if (!host) return;
-    const order: StageName[] = ['ASSEMBLED', 'SOURCE_OSCILLATING', 'WAVEMETER_TUNED', 'MINIMA_LOCATED', 'CALCULATED_AND_VERIFIED'];
-    const reached = order.indexOf(stage);
-    host.innerHTML = CFG.tasks
-      .map((task, i) => {
-        const done = reached >= i;
-        const current = reached + 1 === i || (reached === -1 && i === 0);
-        return `<li class="${done ? 'done' : ''} ${current ? 'current' : ''}"><span class="dot"></span>${this.esc(task.title)}</li>`;
-      })
-      .join('');
+    if (!host || stage === this.guideStage) return;
+    this.guideStage = stage;
+    const reached = CFG.tasks.findIndex((task) => task.stage === stage);
+    host.innerHTML = CFG.tasks.map((task, i) => {
+      const done = i <= reached;
+      const current = i === reached + 1;
+      const status = done ? 'Done' : current ? 'Next' : 'Upcoming';
+      const steps = (task.steps ?? []).map((step) => `<li>${this.esc(step)}</li>`).join('');
+      return `<li class="${done ? 'done' : ''} ${current ? 'current' : ''}" ${current ? 'aria-current="step"' : ''}>
+        <details ${current ? 'open' : ''}><summary><strong>${this.esc(task.title)}</strong> <small>${status}</small></summary>
+        <ol>${steps}</ol></details></li>`;
+    }).join('');
   }
 
   private renderStandingWave(): void {
@@ -999,11 +1080,11 @@ class Lab {
     const W = 520;
     const H = 180;
     const pad = 24;
-    const readings = this.session.readings;
+    const readings = this.bench.view.readings;
     let body = `<line x1="${pad}" y1="${H - pad}" x2="${W - 6}" y2="${H - pad}" stroke="#7d8790"></line>`;
     body += `<line x1="${pad}" y1="6" x2="${pad}" y2="${H - pad}" stroke="#7d8790"></line>`;
     body += `<text x="${W / 2}" y="${H - 4}" text-anchor="middle" fill="#3b4754" font-size="11">carriage position (mm)</text>`;
-    const sub = this.session.submissions.at(-1);
+    const sub = this.bench.view.submission;
     if (readings.length >= 1) {
       const xs = readings.map((r) => r.x_mm);
       const minX = Math.min(...xs) - 5;
@@ -1013,18 +1094,9 @@ class Lab {
       const sy = (v: number): number => H - pad - (v / maxV) * (H - pad - 10);
       if (sub) {
         // After a submission, overlay the engine's own standing-wave model (no physics in the UI).
-        const truth = this.session.truth(this.t);
-        const gamma = this.session.termination;
-        const xLoad = CFG.models.line.loadPlaneBase_mm + this.session.num('shortPos_mm');
-        const samples: Array<{ x: number; v: number }> = [];
-        let modelMax = 1e-9;
-        for (let x = minX; x <= maxX; x += (maxX - minX) / 120) {
-          const d = this.session.models.line.distanceFromLoad_m(x, xLoad);
-          const v = d === null ? 0 : this.session.models.line.fieldMagnitude(d, truth.f_Hz, gamma);
-          samples.push({ x, v });
-          modelMax = Math.max(modelMax, v);
-        }
-        const pts = samples.map((s) => `${sx(s.x).toFixed(1)},${sy((s.v / modelMax) * maxV).toFixed(1)}`);
+        const samples = this.bench.view.curve;
+        const modelMax = Math.max(1e-9, ...samples.map(({ v }) => v));
+        const pts = samples.map((sample) => `${sx(sample.x).toFixed(1)},${sy((sample.v / modelMax) * maxV).toFixed(1)}`);
         body += `<polyline points="${pts.join(' ')}" fill="none" stroke="#0b5cad" stroke-width="1.5" opacity="0.7"></polyline>`;
       }
       for (const r of readings) body += `<circle cx="${sx(r.x_mm).toFixed(1)}" cy="${sy(r.reading_V).toFixed(1)}" r="3.5" fill="#1b7f3b"></circle>`;
@@ -1038,13 +1110,13 @@ class Lab {
   private renderVerdict(): void {
     const host = this.root.querySelector<HTMLElement>('[data-role="verdict-wrap"]');
     if (!host) return;
-    const sub = this.session.submissions.at(-1);
+    const sub = this.bench.view.submission;
     if (!sub) {
       host.innerHTML = '';
       return;
     }
     const r = sub.result;
-    const pct2 = (x: number): string => `${(x * 100).toFixed(2)}%`;
+    const pct2 = (x: number): string => Number.isFinite(x) ? `${(x * 100).toFixed(2)}%` : '—';
     const checks = r.checks
       .map(
         (c) =>
@@ -1084,64 +1156,13 @@ class Lab {
     if (!el) return;
     const prev = this.lastAnnounce.get('meter');
     // Announce only a settled change (> 2 %) and at most about once per logical second.
-    if (!prev || (Math.abs(mV - prev.v) > Math.abs(prev.v) * 0.02 + 0.01 && this.t - prev.at >= 1)) {
-      this.lastAnnounce.set('meter', { v: mV, at: this.t });
+    if (!prev || (Math.abs(mV - prev.v) > Math.abs(prev.v) * 0.02 + 0.01 && this.bench.view.now - prev.at >= 1)) {
+      this.lastAnnounce.set('meter', { v: mV, at: this.bench.view.now });
       el.textContent = `Detector ${mV.toFixed(1)} millivolts`;
     }
   }
 
   // ---- scope loop ----------------------------------------------------------
-
-  private startScope(): void {
-    const canvas = this.root.querySelector<HTMLCanvasElement>('canvas[data-role="cro"]');
-    const ctx = canvas?.getContext('2d');
-    if (!canvas || !ctx) return;
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const runBtn = this.root.querySelector<HTMLButtonElement>('[data-action="scope-run"]');
-    let frame = 0;
-    let wall = 0;
-
-    const drawOne = (): void => {
-      const o = this.session.outputs(wall * 0.001);
-      const start = performance.now();
-      drawScope(
-        ctx,
-        canvas.width,
-        canvas.height,
-        { ac_V: o.acAmplitude_V, dc_V: o.dcLevel_V, amOn: this.session.bool('amOn') },
-        this.scope,
-        wall * 0.001,
-        frame,
-        (i) => this.session.channel.displayNoise(i),
-        '#06260f', // dark trace on the photographed scope's green phosphor screen
-        'rgba(0,0,0,0)', // the photo already carries the graticule
-      );
-      this.frameTimes.push(performance.now() - start);
-      if (this.frameTimes.length > 200) this.frameTimes.shift();
-      this.publishFrameStats();
-      frame++;
-    };
-
-    if (reduced) {
-      drawOne();
-      if (runBtn) {
-        runBtn.hidden = false;
-        runBtn.addEventListener('click', () => {
-          wall += 50;
-          drawOne();
-        });
-      }
-      return;
-    }
-    const loop = (): void => {
-      if (!document.hidden) {
-        wall += 16;
-        drawOne();
-      }
-      requestAnimationFrame(loop);
-    };
-    requestAnimationFrame(loop);
-  }
 
   private publishFrameStats(): void {
     if (this.frameTimes.length < 5) return;
@@ -1193,4 +1214,22 @@ class Lab {
 }
 
 const mount = document.getElementById('app');
-if (mount) new Lab(mount);
+if (mount) {
+  const seed = initialSeed();
+  if (__LAB_HOSTED__) {
+    mount.textContent = 'Connecting to the bench…';
+    const start = (): void => {
+      void connectedBench(seed).then(({ bench, config }) => {
+        CFG = config;
+        new Lab(mount, seed, bench);
+      }).catch(() => {
+        mount.textContent = 'The bench server is unavailable. ';
+        const retry = document.createElement('button');
+        retry.textContent = 'Reconnect';
+        retry.addEventListener('click', start, { once: true });
+        mount.appendChild(retry);
+      });
+    };
+    start();
+  } else new Lab(mount, seed, localBench(CFG, seed));
+}

@@ -12,6 +12,8 @@
     "test:watch": "vitest",
     "mc": "tsx tools/montecarlo.ts",
     "build": "vite build",
+    "build:hosted": "vite build --mode hosted && vite build --config vite.server.config.ts",
+    "start": "node dist/server/main.js",
     "publish:vl": "node tools/publish/publish.mjs",
     "check:offline": "node tools/filecheck.mjs",
     "check:ui": "node tools/uicheck.mjs",

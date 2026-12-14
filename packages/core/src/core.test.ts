@@ -152,6 +152,19 @@ describe('Waveguide dispersion (CORE-01 to CORE-04)', () => {
 
 // ---------------------------------------------------------------------------
 // Klystron: CORE-05 to CORE-10
+it('calculates beam current from electron-gun geometry without clipping it', () => {
+  const geometry = { emittingArea_m2: 1e-6, gap_m: 1e-3 };
+  const supply = new ReflexKlystron({ ...KLYSTRON_PARAMS, beamGun: geometry });
+  const wider = new ReflexKlystron({ ...KLYSTRON_PARAMS, beamGun: { ...geometry, emittingArea_m2: 200e-6 } });
+  const longer = new ReflexKlystron({ ...KLYSTRON_PARAMS, beamGun: { ...geometry, gap_m: 2e-3 } });
+  const fullCurrent = supply.supplyCurrent_A(300);
+  expect(supply.supplyCurrent_A(0)).toBe(0);
+  expect(fullCurrent * 1000).toBeCloseTo(12.13, 2);
+  expect(supply.supplyCurrent_A(150) / fullCurrent).toBeCloseTo(0.5 ** 1.5, 12);
+  expect(longer.supplyCurrent_A(300) / fullCurrent).toBeCloseTo(0.25, 12);
+  expect(wider.supplyCurrent_A(300)).toBeGreaterThan(1.9);
+  expect(wider.supplyCurrent_A(300) / fullCurrent).toBeCloseTo(200, 10);
+});
 // ---------------------------------------------------------------------------
 
 describe('Reflex klystron (CORE-05 to CORE-10)', () => {

@@ -10,7 +10,6 @@ import attenuatorImg from './assets/attenuator.webp';
 import slottedImg from './assets/slotted.webp';
 import detectorImg from './assets/detector.webp';
 import matchedImg from './assets/matched.webp';
-import croImg from './assets/cro.webp';
 import meta from './assets/catalog.json';
 
 export const BENCH_W = 1000;
@@ -44,9 +43,10 @@ const photo = (id: string, key: string, img: string, blurb: string, hasIn = true
 const SHORT_SVG = `<svg viewBox="0 0 100 52" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
   <rect x="0" y="6" width="10" height="40" rx="2" fill="#9bb7a2" stroke="#4d6b57" stroke-width="1.5"/>
   <rect x="10" y="12" width="58" height="28" fill="#b8cfbf" stroke="#4d6b57" stroke-width="1.5"/>
-  <rect x="68" y="16" width="14" height="20" fill="#8c9aa0" stroke="#3f4a50" stroke-width="1.5"/>
-  <rect x="82" y="10" width="16" height="32" rx="3" fill="#cfd5d8" stroke="#3f4a50" stroke-width="1.5"/>
-  <g stroke="#3f4a50" stroke-width="1"><line x1="86" y1="14" x2="86" y2="38"/><line x1="90" y1="14" x2="90" y2="38"/><line x1="94" y1="14" x2="94" y2="38"/></g>
+  <g class="short-plunger"><rect x="68" y="16" width="14" height="20" fill="#8c9aa0" stroke="#3f4a50" stroke-width="1.5"/>
+    <rect x="82" y="10" width="16" height="32" rx="3" fill="#cfd5d8" stroke="#3f4a50" stroke-width="1.5"/>
+    <path d="M86 14v24m4-24v24m4-24v24" stroke="#3f4a50" stroke-width="1"/>
+  </g>
 </svg>`;
 
 export const CATALOG: Record<string, CatalogEntry> = {
@@ -60,13 +60,5 @@ export const CATALOG: Record<string, CatalogEntry> = {
 };
 
 export const DETECTOR_IMG = detectorImg;
-export const CRO_IMG = croImg;
-const cro = m['cro']!;
-/** The scope photo's size (bench units) and where its green screen is, as fractions of the photo. */
-export const CRO = {
-  w: cro.units,
-  h: Math.round(cro.units * cro.aspect),
-  screen: cro.screen as number[],
-};
 
 export const entryFor = (id: string): CatalogEntry | undefined => CATALOG[id];

@@ -9,6 +9,7 @@ import type { Isolator, VariableAttenuator } from './passives';
 export interface BenchControls {
   beamV: number;
   repellerV: number;
+  klystronMode?: number;
   amOn: boolean;
   isolatorReversed: boolean;
   wavemeterDrum_mm: number;
@@ -46,6 +47,8 @@ export interface BenchOutputs {
   oscillating: boolean;
   freq_Hz: number;
   sourcePower_W: number;
+  supplyCurrent_A: number;
+  klystronMode: number | null;
   wavemeterT: number;
   dip_dB: number;
   incidentPower_W: number;
@@ -68,6 +71,8 @@ export function solveBench(c: BenchControls, m: BenchModels, env: BenchEnvironme
     oscillating: false,
     freq_Hz: 0,
     sourcePower_W: 0,
+    supplyCurrent_A: m.klystron.supplyCurrent_A(c.beamV),
+    klystronMode: null,
     wavemeterT: 1,
     dip_dB: 0,
     incidentPower_W: 0,
@@ -80,7 +85,7 @@ export function solveBench(c: BenchControls, m: BenchModels, env: BenchEnvironme
     probeBeyondLoad: false,
   };
 
-  const k = m.klystron.state(c.beamV, c.repellerV);
+  const k = m.klystron.state(c.beamV, c.repellerV, c.klystronMode);
   if (!k.oscillating) return dead;
 
   const f = k.freq_Hz * (1 + env.freqWander); // thermal wander from the channel
@@ -100,6 +105,7 @@ export function solveBench(c: BenchControls, m: BenchModels, env: BenchEnvironme
   const base: BenchOutputs = {
     ...dead,
     oscillating: true,
+    klystronMode: k.mode,
     freq_Hz: f,
     sourcePower_W: k.power_W,
     wavemeterT: T,

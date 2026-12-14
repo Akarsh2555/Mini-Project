@@ -45,7 +45,7 @@ body {
   background: var(--bg);
   color: var(--ink);
   font: 15px/1.45 'Segoe UI', system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 #app {
@@ -412,20 +412,6 @@ button:disabled {
   opacity: 1;
 }
 
-.cro-unit {
-  position: absolute;
-}
-.cro-unit img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  display: block;
-}
-.cro-unit canvas {
-  position: absolute;
-  display: block;
-}
-
 .wire-shadow {
   fill: none;
   stroke: #1c2226;
@@ -705,24 +691,6 @@ button:disabled {
   letter-spacing: 0.03em;
   margin-top: 2px;
 }
-.scope-settings {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  align-items: center;
-  margin-top: 12px;
-  font-size: 0.82rem;
-}
-.scope-title {
-  font-family: var(--serif);
-  font-weight: 700;
-  color: var(--teal-deep);
-}
-.scope-settings label {
-  display: flex;
-  gap: 4px;
-  align-items: center;
-}
 select {
   font: inherit;
   min-height: 36px;
@@ -965,8 +933,134 @@ details.drawer[open] > summary::before {
   }
 }
 
+.scope-dock {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  align-self: center;
+  width: min(100%, 48rem);
+}
+.scope-instrument {
+  padding: 8px;
+  border: 1px solid #a5b5ad;
+  border-radius: 6px;
+  background: #f7f8f4;
+  color: #223229;
+}
+.scope-screen {
+  position: relative;
+  height: clamp(120px, 25vh, 230px);
+  overflow: hidden;
+  border: 1px solid #91aa99;
+  border-radius: 3px;
+  background: linear-gradient(to right, transparent calc(50% - .5px), #9eb5a6 50%, transparent calc(50% + .5px)),
+    linear-gradient(to bottom, transparent calc(50% - .5px), #9eb5a6 50%, transparent calc(50% + .5px)),
+    repeating-linear-gradient(to right, #c5d7ca 0 1px, transparent 1px 10%),
+    repeating-linear-gradient(to bottom, #c5d7ca 0 1px, transparent 1px 12.5%), #edf6ee;
+}
+.scope-screen canvas { display: block; width: 100%; height: 100%; }
+.scope-dial {
+  position: relative;
+  width: 32px;
+  aspect-ratio: 1;
+  border: 1px solid #788b81;
+  border-radius: 50%;
+  background: #e3ebe4;
+  cursor: grab;
+}
+.scope-dial:active { cursor: grabbing; }
+.scope-dial:focus-visible { outline: 3px solid #115bb7; outline-offset: 2px; }
+.scope-dial:hover { box-shadow: 0 0 0 2px #115bb7; }
+.scope-dial::after {
+  content: '';
+  position: absolute;
+  inset: 17%;
+  border-radius: 50%;
+  border-top: 3px solid #326651;
+  transform: rotate(calc(-135deg + var(--angle, 0deg) * .75));
+  pointer-events: none;
+}
+.scope-instrument-strip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 3px 10px;
+  align-items: center;
+  padding: 6px 3px 4px;
+  font-size: .76rem;
+}
+.scope-readings, .scope-monitor { display: grid; align-content: center; gap: 1px; min-width: 0; }
+.scope-readings :empty { display: none; }
+.scope-readings, .scope-monitor strong { font-variant-numeric: tabular-nums; }
+.scope-monitor strong { white-space: nowrap; }
+.scope-primary { display: flex; align-items: center; justify-content: flex-end; gap: 9px; }
+.scope-adjustment, .scope-sweep { display: grid; justify-items: center; gap: 1px; text-align: center; }
+.scope-instrument button {
+  min-height: 28px;
+  padding: 2px 8px;
+  border: 1px solid #96a79c;
+  border-radius: 4px;
+  background: #fff;
+  color: #223229;
+}
+.scope-instrument button:hover { background: #e9f2eb; }
+.calibration-readouts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+.compact-current { position: fixed; right: 8px; bottom: 8px; z-index: 7; padding: 3px 8px; border-radius: 6px; color: #def5e9; background: #12322f; font-size: .8rem; pointer-events: none; }
+.compact-current strong { font-variant-numeric: tabular-nums; }
+.scope-cursor { position: absolute; inset-block: 0; width: 0; border-left: 1px dashed #683c00; pointer-events: none; }
+.scope-controls { border-top: 1px solid #c4d0c7; }
+.scope-controls summary, .tasks summary { cursor: pointer; }
+.scope-controls summary { padding: 4px 3px 0; font-size: .8rem; font-weight: 600; }
+.scope-settings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(108px, 1fr));
+  gap: 5px 8px;
+  align-items: start;
+  max-height: min(155px, 24vh);
+  overflow: auto;
+  padding: 5px 7px;
+  font-size: .78rem;
+}
+.scope-settings label { display: grid; gap: 2px; min-width: 0; }
+.scope-settings :is(input[type='number'], input[type='range'], select) { width: 100%; min-width: 0; }
+.scope-settings :is(input[type='number'], select) { min-height: 28px; }
+.scope-settings .scope-toggle { display: flex; flex-direction: row; align-items: center; }
+.scope-settings [hidden], .scope-cursor[hidden] { display: none; }
+.scope-actions { display: flex; flex-wrap: wrap; gap: 4px; grid-column: 1 / -1; }
+.calibration-readouts { margin-top: 10px; color: #354e4b; font-size: .85rem; }
+.instrument-zero { min-height: 30px; padding: 2px 6px; font-size: .75rem; }
+.ctrl { min-width: 0; }
+.ctrl select[data-role='mode-select'] { width: 100%; min-width: 0; max-width: 100%; }
+.service-status { margin: 0; padding: 8px 12px; color: #7f241c; background: #fff0e7; border-radius: 6px; }
+.service-status:empty { display: none; }
+.short-plunger { transform: translateX(var(--short-shift, 0)); transition: transform 100ms linear; }
+.tasks > li { display: block; font-weight: 400; }
+.tasks > li.current { padding: 7px; background: #e9f5ee; border-radius: 5px; }
+.tasks summary small { display: inline-block; margin-left: 4px; font-weight: 600; color: #37524e; }
+.tasks details ol { margin: 6px 0 0; padding-left: 1.4em; }
+.tasks details li { display: list-item; padding: 3px 0; font-weight: 400; }
+.stage :is([data-control], [data-role='mode-select']) { scroll-margin-top: min(44vh, 355px); }
+@media (min-width: 961px) {
+  .sidebar { position: sticky; top: 4px; max-height: calc(100vh - 8px); padding: 2px; }
+  .guide-panel { flex: none; max-height: 48vh; overflow: auto; }
+  .palette-panel { min-height: 0; overflow: auto; }
+}
+@media (max-width: 620px) {
+  .scope-instrument { padding: 6px; }
+  .scope-instrument-strip { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); font-size: .7rem; }
+  .scope-primary { grid-column: 1 / -1; justify-content: flex-start; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .short-plunger { transition: none; }
+}
+
 /* print: the dynamic report */
 @media print {
+  .compact-current { display: none; }
   body * {
     visibility: hidden;
   }

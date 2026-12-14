@@ -11,7 +11,7 @@ const ky = new ReflexKlystron({ anchor: k.anchor, f0_Hz: 9.4e9, kf_Hz_per_V: k.k
   pAnchor_W: k.pAnchor_W, sigmaAnchor_V: k.sigmaAnchor_V, v0Threshold_V: k.v0Threshold_V, powerExponent: k.powerExponent, modeRolloff: k.modeRolloff, nMax: k.nMax });
 out.kly = [300, 250, 200, 170, 160, 140].map((v0) => ({ v0,
   modes: [0, 1, 2, 3, 4].map((n) => ({ n, centre: ky.modeCentre_V(n, v0), sigma: ky.sigma_V(n, v0), peak: ky.peakPower_W(n, v0) })) }));
-out.klyState = [[300, -205], [300, -214], [300, -197], [300, -215], [250, -205], [250, -211], [300, -21.36], [140, -205]]
+out.klyState = ([[300, -205], [300, -214], [300, -197], [300, -215], [250, -205], [250, -211], [300, -21.36], [140, -205]] as const)
   .map(([v0, vr]) => ({ v0, vr, ...ky.state(v0, vr) }));
 
 const wm = new Wavemeter({ fLo_Hz: w.fLo_Hz, fHi_Hz: w.fHi_Hz, drumMax_mm: w.drumMax_mm, curvature: w.curvature, Q_L: w.Q_L, A_dip: w.A_dip });

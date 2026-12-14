@@ -19,7 +19,7 @@ import type { Tolerances } from './verify';
  * the only place that knows the shape of config.json; everything downstream takes typed objects.
  */
 
-export type ControlKind = 'knob' | 'switch' | 'drum' | 'vernier';
+export type ControlKind = 'knob' | 'switch' | 'drum' | 'vernier' | 'mode';
 
 export interface ControlConfig {
   id: string;
@@ -52,6 +52,7 @@ export interface KlystronModelConfig {
   powerExponent: number;
   modeRolloff: number;
   nMax: number;
+  beamGun: { emittingArea_mm2: number; gap_mm: number; provenance: string };
   provenance: string;
 }
 
@@ -144,6 +145,7 @@ export interface TaskConfig {
   id: string;
   title: string;
   stage: StageName;
+  steps?: string[];
   minDip_dB?: number;
   minRecords?: number;
   minSeparation_mm?: number;
@@ -192,6 +194,12 @@ export function parseConfig(raw: unknown): ExperimentConfig {
     if (!isObj(m)) throw new TypeError(`config: models.${k} is missing`);
     if (typeof m['provenance'] !== 'string') throw new TypeError(`config: models.${k} has no provenance note`);
   }
+  const klystron = models['klystron'];
+  const gun = isObj(klystron) ? klystron['beamGun'] : undefined;
+  if (!isObj(gun) || typeof gun['provenance'] !== 'string' ||
+    ![gun['emittingArea_mm2'], gun['gap_mm']].every((v) => typeof v === 'number' && Number.isFinite(v) && v > 0)) {
+    throw new TypeError('config: beam gun requires a positive emitting area, positive gap and provenance.');
+  }
   if (!Array.isArray(raw['controls']) || raw['controls'].length === 0)
     throw new TypeError('config: controls must be a non-empty array');
   for (const c of raw['controls']) {
@@ -224,6 +232,7 @@ export function buildModels(cfg: ExperimentConfig, f0_Hz: number): BenchModels {
       powerExponent: m.klystron.powerExponent,
       modeRolloff: m.klystron.modeRolloff,
       nMax: m.klystron.nMax,
+      beamGun: { emittingArea_m2: m.klystron.beamGun.emittingArea_mm2 * 1e-6, gap_m: m.klystron.beamGun.gap_mm * 1e-3 },
     }),
     wavemeter: new Wavemeter({
       fLo_Hz: m.wavemeter.fLo_Hz,

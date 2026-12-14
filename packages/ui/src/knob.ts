@@ -19,6 +19,7 @@ export interface KnobSpec {
   value: number;
   /** A multi-turn knob (the 3-turn beam-voltage supply) rotates more than once over its range. */
   turns?: number;
+  linear?: boolean;
 }
 
 export interface KnobHandle {
@@ -35,6 +36,7 @@ export function mountKnob(host: HTMLElement, spec: KnobSpec, onChange: (v: numbe
 
   const snap = (v: number): number =>
     Number(Math.min(spec.max, Math.max(spec.min, Math.round(v / spec.step) * spec.step)).toFixed(dp));
+  const limit = (v: number): number => Math.max(spec.min, Math.min(spec.max, v));
 
   const render = (): void => {
     host.setAttribute('aria-valuenow', String(value));
@@ -76,6 +78,7 @@ export function mountKnob(host: HTMLElement, spec: KnobSpec, onChange: (v: numbe
 
   // Pointer: rotate about the centre; unwrap the angle so multi-turn knobs keep counting.
   let lastAngle = 0;
+  let lastX = 0;
   let acc = 0;
   const angleAt = (e: PointerEvent): number => {
     const r = host.getBoundingClientRect();
@@ -84,16 +87,24 @@ export function mountKnob(host: HTMLElement, spec: KnobSpec, onChange: (v: numbe
   host.addEventListener('pointerdown', (e: PointerEvent) => {
     host.setPointerCapture(e.pointerId);
     lastAngle = angleAt(e);
+    lastX = e.clientX;
     acc = value;
     host.focus();
   });
   host.addEventListener('pointermove', (e: PointerEvent) => {
     if (!host.hasPointerCapture(e.pointerId)) return;
+    if (spec.linear) {
+      const dx = e.clientX - lastX;
+      lastX = e.clientX;
+      acc = limit(acc + dx * (e.shiftKey ? spec.step : spec.pageStep / 12));
+      commit(acc);
+      return;
+    }
     let d = angleAt(e) - lastAngle;
     lastAngle = angleAt(e);
     if (d > Math.PI) d -= 2 * Math.PI;
     if (d < -Math.PI) d += 2 * Math.PI;
-    acc += (d / (2 * Math.PI)) * ((spec.max - spec.min) / turns);
+    acc = limit(acc + (d / (2 * Math.PI)) * ((spec.max - spec.min) / turns) * (e.shiftKey ? 0.1 : 1));
     commit(acc);
   });
   host.addEventListener('pointerup', (e: PointerEvent) => {

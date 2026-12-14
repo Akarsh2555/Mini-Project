@@ -280,9 +280,11 @@ export class Session {
 
   benchControls(): BenchControls {
     const top = this.topology;
+    const mode = this.num('klystronMode');
     return {
       beamV: this.num('beamV'),
       repellerV: this.num('repellerV'),
+      ...(mode < 0 || !this.ctrl.has('klystronMode') ? {} : { klystronMode: mode }),
       amOn: this.bool('amOn'),
       isolatorReversed: this.bool('isolatorReversed'),
       wavemeterDrum_mm: this.num('wavemeterDrum_mm'),
@@ -309,10 +311,27 @@ export class Session {
 
   /** The oscillator frequency at time t, independent of whether the chain delivers any power. */
   private trueFreqAt(t_s: number): number {
-    const k = this.models.klystron.state(this.num('beamV'), this.num('repellerV'));
+    const c = this.benchControls();
+    const k = this.models.klystron.state(c.beamV, c.repellerV, c.klystronMode);
     const w = this.channel.environment(t_s).freqWander;
     const f = k.oscillating ? k.freq_Hz : this.f0_Hz;
     return f * (1 + w);
+  }
+
+  /** Prior to power-up, show the modes reachable at the reference beam voltage. */
+  availableModes(): { mode: number; centre_V: number }[] {
+    const model = this.models.klystron;
+    const repeller = this.cfg.controls.find((c) => c.id === 'repellerV');
+    const beam = this.num('beamV');
+    const operatingBeam = beam > model.p.v0Threshold_V ? beam : model.p.anchor.v0_V;
+    const modes: { mode: number; centre_V: number }[] = [];
+    for (let mode = 0; mode <= model.p.nMax; mode++) {
+      const centre_V = model.modeCentre_V(mode, operatingBeam);
+      if (centre_V !== null && centre_V >= (repeller?.min ?? -Infinity) && centre_V <= (repeller?.max ?? 0)) {
+        modes.push({ mode, centre_V });
+      }
+    }
+    return modes;
   }
 
   private verifyContext(): { backlash_mm: number; minima: { x_mm: number; dip_dB: number; approach: number }[] } {
