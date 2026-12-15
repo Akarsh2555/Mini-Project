@@ -1,0 +1,78 @@
+.report-heading,
+.report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .75rem;
+}
+
+.report-heading > div:first-child { min-width: 0; }
+.report-section {
+  min-width: 0;
+  margin-top: 1.4rem;
+  padding: clamp(.85rem, 3vw, 1.35rem);
+  border: 1px solid var(--app-border);
+  border-radius: .6rem;
+  background: var(--app-surface);
+}
+.report-section h2 { margin-top: 0; }
+
+.report-grade { text-transform: capitalize; }
+.report-grade[data-grade="fail"] { color: #913529; }
+
+.report-metadata {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
+  gap: .65rem 1.2rem;
+  margin: 0;
+}
+.report-metadata div { min-width: 0; }
+.report-metadata dt { font-weight: 700; }
+.report-metadata dd { margin: .15rem 0 0; overflow-wrap: anywhere; }
+.report-integrity { grid-column: 1 / -1; color: var(--app-muted); }
+
+.report-plot-grid-layout,
+.report-captures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(27rem, 100%), 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+.report-plot {
+  min-width: 0;
+  margin: 0;
+  padding: .75rem;
+  border: 1px solid var(--app-border);
+  border-radius: .4rem;
+  background: #fff;
+}
+.report-plot figcaption { font-weight: 700; margin-bottom: .35rem; }
+.report-plot svg { width: 100%; height: auto; display: block; }
+.report-plot svg text { font: 10px system-ui, sans-serif; fill: var(--app-ink); }
+.report-plot-grid { stroke: #d2ddd7; fill: none; }
+.report-plot-axis { stroke: #334d44; fill: none; }
+.report-plot-marker { fill: #127467; }
+.report-plot-trace { stroke: #127467; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.report-plot summary { cursor: pointer; color: var(--app-teal); font-weight: 700; margin-top: .4rem; }
+.report-plot details[open] > table { margin-top: .45rem; }
+
+.report-table-wrap { overflow-x: auto; min-width: 0; }
+.report-table-wrap + .report-table-wrap { margin-top: .75rem; }
+.report-captures .report-table-wrap { margin: 0; }
+.report-table {
+  border-collapse: collapse;
+  border-spacing: 0;
+  width: 100%;
+  text-align: start;
+  font-variant-numeric: tabular-nums;
+}
+.report-table caption { text-align: start; font-weight: 700; padding-bottom: .4rem; }
+.report-table :is(th, td) {
+  padding: .45rem .55rem;
+  border-bottom: 1px solid var(--app-border);
+  text-align: start;
+  vertical-align: top;
+}
+.report-table thead { background: #edf4ef; }
+.report-table tbody th { font-weight: 500; }

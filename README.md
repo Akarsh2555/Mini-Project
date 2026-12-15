@@ -64,6 +64,8 @@ The source procedure follows the NV9004 manual and IIT Roorkee’s Virtual Labs 
 
 The browser and server use the same simulation engine as the offline release. A drag previews readings locally and saves on release. Server-accepted events restore the bench after reload. The beam-supply meter shows the calculated Child–Langmuir current. The two electron-gun dimensions are simulation assumptions pending hardware calibration.
 
+Open **Run history** to filter, resume, or review saved runs. Submitted runs link to reports with plotted measurements and CSV downloads. The WR-90 cutoff report includes the uncertainty budget. Instructors can use **Instructor dashboard** to review their cohorts, filter grades, and replay a submission event by event. Students enrolled through the cohort command can choose that cohort when starting a run.
+
 For the original file-backed hosted compatibility build, run `npm run build:legacy-hosted` followed by `npm run start:legacy`. Its port and data directory are controlled by `LAB_PORT` and `LAB_DATA_DIR`.
 
 ### CRO and student guidance

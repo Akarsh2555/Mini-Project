@@ -2,7 +2,7 @@ import type { FastifyReply } from 'fastify';
 import {
   actionBatchSchema, applyRunActions, buildRunReport, canonicalJson, computeLogHash, createRunConfig,
   experimentIdSchema, profileSchema, replayRun, seedSchema, sha256Hex, submitAnswersSchema, submitRun,
-  type ExperimentId, type RunConfigSnapshot, type RunDetails, type RunEventPage,
+  type ExperimentId, type RunConfigSnapshot, type RunDetails, type RunEventPage, type RunListEntry,
 } from '@lab/contracts';
 import { createRepositories, type Db, type RunRow, type Transaction } from '@lab/db';
 import { z } from 'zod';
@@ -43,7 +43,7 @@ export function registerRunRoutes(api: Api, db: Db): void {
 
   async function sendReport(row: RunRow, format: 'json' | 'csv', reply: FastifyReply) {
     const events = publicEvents(await runs.events(row.id, { throughSeq: row.snapshotSeq }));
-    const report = await buildRunReport(row.configSnapshot, row.seed.toString(), events, row.userId);
+    const report = await buildRunReport(row.configSnapshot, row.seed.toString(), events, row.userId, row.id);
     reply.header('Cache-Control', 'no-store');
     if (format === 'csv') {
       reply.header('Content-Disposition', `attachment; filename="${row.experimentId}-${row.id}.csv"`);
@@ -61,8 +61,14 @@ export function registerRunRoutes(api: Api, db: Db): void {
       const { items, total } = await runs.list(user.id, {
         page, limit, ...(status ? { status } : {}), ...(experimentId ? { experimentId } : {}),
       });
-      return { items: items.map(publicRun), page, limit, total };
+      return { items: items.map((row): RunListEntry => ({ ...publicRun(row), submissionId: row.submissionId })), page, limit, total };
     },
+  });
+
+  api.route({
+    method: 'GET', path: '/cohorts', summary: 'List your cohort memberships', auth: 'authenticated',
+    query: z.object(pageShape).strict(),
+    handler: async ({ query, user }) => ({ ...await runs.cohortMemberships(user.id, query), ...query }),
   });
 
   api.route({

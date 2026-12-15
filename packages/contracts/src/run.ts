@@ -294,6 +294,7 @@ export function submitRun(
 export interface ReplayFrame {
   seq: number;
   eventType: string;
+  event?: RunEvent;
   view: RunView;
 }
 
@@ -307,7 +308,7 @@ export function replayFrames(
   events.slice(0, offset + limit).forEach((event, index) => {
     if (run.kind === 'cutoff') run.session.apply(decodeCutoff(event));
     else run.session.apply(decodePractical(event), true);
-    if (index >= offset) frames.push({ seq: event.seq, eventType: event.eventType, view: viewOf(run, 0, studentId) });
+    if (index >= offset) frames.push({ seq: event.seq, eventType: event.eventType, event, view: viewOf(run, 0, studentId) });
   });
   return frames;
 }

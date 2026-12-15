@@ -7,6 +7,7 @@ import { safeReturnTo } from './navigation';
 import { createLabRoutes } from './router';
 
 vi.mock('../lab/LabPage', () => ({ default: () => <main><h1>Experiment bench</h1></main> }));
+vi.mock('../reports/ReportPage', () => ({ default: () => <main><h1>Saved experiment report</h1></main> }));
 
 const experiment = {
   id: 'cutoff-frequency',
@@ -24,6 +25,7 @@ const run = {
   profile: 'realistic',
   updatedAt: '2026-12-15T12:00:00Z',
 };
+const cohort = { id: 'ba663185-1649-4a01-8947-fee72ba94f48', name: 'Microwave Engineering' };
 const cataloguePath = '/experiments/cutoff-frequency';
 const benchPath = `${cataloguePath}/lab/${run.id}`;
 
@@ -47,6 +49,7 @@ function mount(path: string, startSignedIn: boolean) {
     }
     if (pathname === '/api/v1/experiments') return Response.json({ items: [experiment], total: 1, page: 1, limit: 20 });
     if (pathname === '/api/v1' + cataloguePath) return Response.json(experiment);
+    if (pathname === '/api/v1/cohorts') return Response.json({ items: [cohort], page: 1, limit: 100, total: 1 });
     if (pathname === '/api/v1/runs' && method === 'GET') return Response.json({ items: [run], page: 1, limit: 5, total: 1 });
     if (pathname === '/api/v1/runs' && method === 'POST') return Response.json({ run }, { status: 201 });
     return Response.json({ error: { code: 'not_found', message: 'Not found.' } }, { status: 404 });
@@ -96,15 +99,30 @@ describe('React shell', () => {
     expect(fetcher.mock.calls.some(([path]) => path === '/api/v1/auth/register')).toBe(true);
   });
 
-  it('lists experiments then opens a new run with the selected profile', async () => {
+  it('lists experiments then opens a run with the selected profile and cohort', async () => {
     const { router, fetcher } = mount('/', true);
     fireEvent.click(await screen.findByRole('link', { name: new RegExp(experiment.title) }));
     expect((await screen.findByRole('link', { name: 'Resume latest run' })).getAttribute('href')).toBe(benchPath);
     fireEvent.change(screen.getByLabelText('Simulation profile'), { target: { value: 'ideal' } });
+    fireEvent.change(await screen.findByLabelText('Cohort'), { target: { value: cohort.id } });
     fireEvent.click(screen.getByRole('button', { name: 'Start new run' }));
     await waitFor(() => expect(router.state.location.pathname).toBe(benchPath));
     const create = fetcher.mock.calls.find(([path, options]) => path === '/api/v1/runs' && options?.method === 'POST');
-    expect(JSON.parse(String(create?.[1]?.body))).toEqual({ experimentId: experiment.id, profile: 'ideal' });
+    expect(JSON.parse(String(create?.[1]?.body))).toEqual({ experimentId: experiment.id, profile: 'ideal', cohortId: cohort.id });
+  });
+
+  it('returns to a saved report after login and protects instructor replay links', async () => {
+    const destination = `/reports/${run.id}?from=history`;
+    const { router, fetcher } = mount(destination, false);
+    await screen.findByRole('heading', { name: 'Sign in' });
+    expect(new URLSearchParams(router.state.location.search).get('returnTo')).toBe(destination);
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'student@example.test' } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'example password' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    await screen.findByRole('heading', { name: 'Saved experiment report' });
+    await router.navigate(`/instructor/runs/${run.id}/replay`);
+    expect(await screen.findByRole('heading', { name: 'Access denied' })).toBeTruthy();
+    expect(fetcher.mock.calls.some(([path]) => path.startsWith('/api/v1/instructor'))).toBe(false);
   });
 
   it('reports missing experiment routes and rejects unsafe return URLs', async () => {

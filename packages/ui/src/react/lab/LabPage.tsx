@@ -76,6 +76,7 @@ function LoadedBench({ controller }: { controller: LabRunController }) {
       <Link to={experimentPath(run.experimentId)}>← Experiment overview</Link>
       <span>Seed <code>{run.seed}</code></span>
       <SavedGrade controller={controller} />
+      {controller.submissionId && <Link to={`/reports/${encodeURIComponent(controller.submissionId)}`}>Open report</Link>}
     </div>
     <div className="react-lab-sync" data-sync-status={status} role="status" aria-live="polite">
       {message || (status === 'saving' ? 'Saving bench changes…' : status === 'submitting' ? 'Submitting for grading…'

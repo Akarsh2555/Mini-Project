@@ -1,7 +1,7 @@
-import { and, asc, count, desc, eq, gt, lte, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, getTableColumns, gt, lte, sql } from 'drizzle-orm';
 import type { ExperimentId, RunEvent, RunSnapshotResponse } from '@lab/contracts';
 import type { Db, Transaction } from './database';
-import { actionBatches, memberships, runEvents, runs, submissions, type NewRun, type NewSubmission, type RunRow, type RunStatus } from './schema';
+import { actionBatches, cohorts, memberships, runEvents, runs, submissions, type NewRun, type NewSubmission, type RunRow, type RunStatus } from './schema';
 
 export interface Page { page: number; limit: number }
 type RunFilters = Page & { experimentId?: ExperimentId; status?: RunStatus };
@@ -37,8 +37,20 @@ export function runRepository(db: Db) {
         status === undefined ? undefined : eq(runs.status, status));
       return db.transaction(async (tx) => {
         const [n] = await tx.select({ total: count() }).from(runs).where(filtered);
-        const items = await tx.select().from(runs).where(filtered).orderBy(desc(runs.createdAt), desc(runs.id)).limit(limit).offset((page - 1) * limit);
+        const items = await tx.select({ ...getTableColumns(runs), submissionId: submissions.id })
+          .from(runs).leftJoin(submissions, eq(submissions.runId, runs.id))
+          .where(filtered).orderBy(desc(runs.createdAt), desc(runs.id)).limit(limit).offset((page - 1) * limit);
         return { items, total: n?.total ?? 0 };
+      }, { isolationLevel: 'repeatable read', accessMode: 'read only' });
+    },
+    async cohortMemberships(userId: string, { page, limit }: Page) {
+      return db.transaction(async (tx) => {
+        const filter = eq(memberships.userId, userId);
+        const [result] = await tx.select({ total: count() }).from(memberships).where(filter);
+        const items = await tx.select({ id: cohorts.id, name: cohorts.name })
+          .from(memberships).innerJoin(cohorts, eq(memberships.cohortId, cohorts.id)).where(filter)
+          .orderBy(asc(cohorts.name), asc(cohorts.id)).limit(limit).offset((page - 1) * limit);
+        return { items, total: result?.total ?? 0 };
       }, { isolationLevel: 'repeatable read', accessMode: 'read only' });
     },
     async events(runId: string, options: EventPage = {}, tx?: Transaction) {

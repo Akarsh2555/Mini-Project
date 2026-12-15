@@ -37,6 +37,15 @@ export interface RunMetadata {
   replacementRunId: string | null;
 }
 
+export interface RunListEntry extends RunMetadata {
+  submissionId: string | null;
+}
+
+export interface EnrolledCohort {
+  id: string;
+  name: string;
+}
+
 export interface RunSnapshotResponse {
   run: RunMetadata;
   revision: number;

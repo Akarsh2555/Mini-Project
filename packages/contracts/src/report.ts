@@ -1,7 +1,7 @@
-import { benchView, toCsv } from '@lab/engine';
+import { benchView, practicalModels, toCsv } from '@lab/engine';
 import { canonicalJson } from './canonical';
 import type { RunConfigSnapshot } from './experiment';
-import { computeLogHash, getRunGrade, replayState, type RunEvent } from './run';
+import { computeLogHash, engineSeedV1, getRunGrade, replayState, type RunEvent } from './run';
 
 type CsvCell = string | number | boolean | null;
 
@@ -16,12 +16,13 @@ export interface RunReport {
 
 /** Reporting only projects engine results, with no clock, I/O or calculation of its own. */
 export async function buildRunReport(
-  config: RunConfigSnapshot, seed: string, events: readonly RunEvent[], studentId = 'student',
+  config: RunConfigSnapshot, seed: string, events: readonly RunEvent[], studentId = 'student', runId?: string,
 ): Promise<RunReport> {
   const { experimentId, profile, engineVersion } = config;
   const run = replayState(config, seed, events);
   const logHash = await computeLogHash({ experimentId, seed, profile, engineVersion, events });
-  const metadata = { experimentId, seed, profile, engineVersion, studentId, logHash, events: events.length };
+  const metadata = { experimentId, seed, profile, engineVersion, studentId, logHash, events: events.length,
+    ...(runId ? { runId } : {}) };
   if (run.kind === 'cutoff') {
     const { report: engine, curve } = benchView(run.session, studentId);
     const { header: _legacyHeader, ...report } = engine;
@@ -46,6 +47,12 @@ export async function buildRunReport(
   }
   const snapshot = run.session.snapshot(0);
   const verification = getRunGrade(config, snapshot);
+  const model = practicalModels.get(experimentId);
+  const modelSeed = engineSeedV1(seed);
+  // The event log preserves the controls at capture time. Regenerate only the traces from those settings.
+  const captureTraces = model && Object.fromEntries(snapshot.records.map(({ key, values }) => [
+    key, Object.fromEntries(Object.entries(model.read(values, modelSeed, true)).filter(([, value]) => Array.isArray(value))),
+  ]));
   const rows: CsvCell[][] = [
     ['# experiment', experimentId],
     ['# seed', seed],
@@ -70,7 +77,7 @@ export async function buildRunReport(
   return {
     json: canonicalJson({
       header: metadata, bench: snapshot.bench, observations: snapshot.records,
-      calculations: snapshot.results, verification, readings: snapshot.readings,
+      calculations: snapshot.results, verification, readings: snapshot.readings, captureTraces,
     }),
     csv: rows.map(csvRow).join('\n') + '\n',
   };

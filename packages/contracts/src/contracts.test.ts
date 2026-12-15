@@ -122,10 +122,17 @@ it('uses the practical engine for server submissions and deterministic reports',
   const events = [...active.events, ...submitted.events];
   expect(replayRun(config, '42', events, 2)).toEqual(submitted.view);
   expect(submitRun(config, '42', active.events, { ...answers, lambdaG_m: 0.5 }, 2).grade).toBe('fail');
-  const left = await buildRunReport(config, '42', events, 'student-42');
-  const right = await buildRunReport(structuredClone(config), '42', structuredClone(events), 'student-42');
+  const left = await buildRunReport(config, '42', events, 'student-42', 'run-42');
+  const right = await buildRunReport(structuredClone(config), '42', structuredClone(events), 'student-42', 'run-42');
   expect(left).toEqual(right);
   expect(left.json).toContain('"grade":"pass"');
+  expect(JSON.parse(left.json)).toMatchObject({
+    header: { runId: 'run-42' },
+    captureTraces: {
+      frequency: { sweepDrum_mm: expect.arrayContaining([expect.any(Number)]) },
+      'first-minimum': { sweepPosition_mm: expect.arrayContaining([expect.any(Number)]) },
+    },
+  });
   expect(left.csv).toContain('"within tolerance","lambdaG_m","true"');
 });
 

@@ -106,6 +106,9 @@ it('authorizes cohort access and replays, commits atomic batches, and returns im
   const createdAttempt = { experimentId: 'waveguide-measurement', seed: '42', cohortId };
   expect((await call('POST', '/runs', { cookie: student.cookie, payload: createdAttempt })).statusCode).toBe(403);
   await createRepositories(db()).instructor.enroll(student.id, cohortId);
+  expect((await call('GET', '/cohorts', { cookie: student.cookie })).json())
+    .toMatchObject({ total: 1, items: [{ id: cohortId, name: 'Microwave Engineering' }] });
+  expect((await call('GET', '/cohorts', { cookie: outsider.cookie })).json()).toMatchObject({ total: 0, items: [] });
 
   const created = await call('POST', '/runs', { cookie: student.cookie, payload: createdAttempt });
   expect(created.statusCode, created.body).toBe(201);
@@ -176,9 +179,10 @@ it('authorizes cohort access and replays, commits atomic batches, and returns im
   expect((await call('GET', replay, { cookie: otherInstructor.cookie })).statusCode).toBe(403);
   const replayResponse = await call('GET', replay, { cookie: instructor.cookie });
   expect(replayResponse.statusCode, replayResponse.body).toBe(200);
-  expect(replayResponse.json()).toMatchObject({ snapshotSeq: cached.snapshotSeq, total: feed.items.length });
+  expect(replayResponse.json()).toMatchObject({ snapshotSeq: cached.snapshotSeq, total: feed.items.length,
+    items: expect.arrayContaining([{ seq: 0, eventType: 'control', event: feed.items[0], view: expect.any(Object) }]) });
   const summary = await call('GET', `/instructor/cohorts/${cohortId}/submissions`, { cookie: instructor.cookie });
-  expect(summary.json()).toMatchObject({ total: 1, passRate: 1 });
+  expect(summary.json()).toMatchObject({ total: 1, passRate: 1, items: [{ userId: student.id, studentName: 'student' }] });
   const audits = await db().execute<{ n: number }>(sql`SELECT count(*)::int AS n FROM lab_audit_logs WHERE run_id = ${id} AND action = 'run.replay'`);
   expect(audits.rows[0]?.n).toBe(1);
 
@@ -186,6 +190,8 @@ it('authorizes cohort access and replays, commits atomic batches, and returns im
   expect(reset.statusCode, reset.body).toBe(201);
   expect(reset.json()).toMatchObject({ run: { seed: '-9223372036854775808', status: 'active' }, snapshotSeq: -1 });
   expect((await call('GET', path, { cookie: student.cookie })).json()).toMatchObject({ run: { status: 'archived' } });
+  expect((await call('GET', '/runs?status=archived', { cookie: student.cookie })).json())
+    .toMatchObject({ total: 1, items: [{ id, submissionId: result.id }] });
   expect((await call('POST', '/auth/logout', { cookie: student.cookie })).statusCode).toBe(204);
   expect((await call('GET', '/auth/me', { cookie: student.cookie })).statusCode).toBe(401);
 });

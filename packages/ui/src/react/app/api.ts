@@ -1,5 +1,6 @@
 import type {
-  ExperimentDetails, ExperimentId, ExperimentSummary, PageResponse, PublicUser, RunConfigSnapshot, RunMetadata, RunSnapshotResponse,
+  EnrolledCohort, ExperimentDetails, ExperimentId, ExperimentSummary, PageResponse, PublicUser, RunConfigSnapshot,
+  RunMetadata, RunSnapshotResponse,
 } from '@lab/contracts';
 import { queryOptions } from '@tanstack/react-query';
 import { ApiRequestError, apiRequest } from '../sync/http';
@@ -40,6 +41,19 @@ export const activeRunsQuery = (experimentId: ExperimentId, userId: string) => q
   retry: false,
 });
 
+export const cohortMembershipsQuery = (userId: string) => queryOptions({
+  queryKey: ['cohort-memberships', userId] as const,
+  queryFn: async ({ signal }): Promise<readonly EnrolledCohort[]> => {
+    const cohorts: EnrolledCohort[] = [];
+    for (let page = 1; ; page += 1) {
+      const result = await apiRequest<PageResponse<EnrolledCohort>>(`/cohorts?page=${page}&limit=100`, { signal });
+      cohorts.push(...result.items);
+      if (cohorts.length >= result.total || result.items.length === 0) return cohorts;
+    }
+  },
+  retry: false,
+});
+
 export async function signIn(mode: 'login' | 'register', credentials: { email: string; password: string; name?: string }): Promise<PublicUser> {
   return (await apiRequest<{ user: PublicUser }>(`/auth/${mode}`, { method: 'POST', body: credentials })).user;
 }
@@ -52,8 +66,10 @@ export async function signOut(): Promise<void> {
   }
 }
 
-export function createRun(experimentId: ExperimentId, profile: RunConfigSnapshot['profile']): Promise<RunSnapshotResponse> {
-  return apiRequest<RunSnapshotResponse>('/runs', { method: 'POST', body: { experimentId, profile } });
+export function createRun(
+  experimentId: ExperimentId, profile: RunConfigSnapshot['profile'], cohortId?: string,
+): Promise<RunSnapshotResponse> {
+  return apiRequest<RunSnapshotResponse>('/runs', { method: 'POST', body: { experimentId, profile, ...(cohortId ? { cohortId } : {}) } });
 }
 
 export const experimentPath = (id: ExperimentId): string => `/experiments/${id}`;

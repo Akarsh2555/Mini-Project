@@ -1,7 +1,7 @@
 import type { PublicUser } from '@lab/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
-import { Link, Outlet, isRouteErrorResponse, useLocation, useNavigate, useNavigation, useRouteError, useRouteLoaderData } from 'react-router-dom';
+import { Link, NavLink, Outlet, isRouteErrorResponse, useLocation, useNavigate, useNavigation, useRouteError, useRouteLoaderData } from 'react-router-dom';
 import { signOut, userKey } from './api';
 
 export function AppShell() {
@@ -29,6 +29,10 @@ export function AppShell() {
     <header className="app-header">
       <nav aria-label="Main navigation" className="app-nav">
         <Link className="app-brand" to="/">Microwave virtual lab</Link>
+        <div className="app-nav-pages">
+          <NavLink to="/runs">Run history</NavLink>
+          {user.role === 'instructor' && <NavLink to="/instructor">Instructor dashboard</NavLink>}
+        </div>
         <div className="app-account">
           <span>{user.name}</span>
           <button type="button" onClick={() => logout.mutate()} disabled={logout.isPending}>
@@ -60,6 +64,11 @@ export function NotFound() {
 export function RouteError() {
   const error = useRouteError();
   if (isRouteErrorResponse(error) && error.status === 404) return <NotFound />;
+  if (isRouteErrorResponse(error) && error.status === 403) return <main className="app-page app-status-page">
+    <h1 tabIndex={-1}>Access denied</h1>
+    <p role="alert">{error.statusText || 'This account does not have access to this page.'}</p>
+    <Link className="app-button" to="/">All experiments</Link>
+  </main>;
   return <main className="app-page app-status-page">
     <h1 tabIndex={-1}>Could not open this page</h1>
     <p role="alert">{isRouteErrorResponse(error) ? error.statusText || 'Please try again.' : messageFor(error)}</p>

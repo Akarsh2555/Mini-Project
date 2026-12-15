@@ -2,7 +2,7 @@ import { and, count, desc, eq, sql } from 'drizzle-orm';
 import type { ExperimentId } from '@lab/contracts';
 import type { Db, Transaction } from './database';
 import type { Page } from './run-repository';
-import { auditLogs, cohorts, memberships, runs, submissions, type AuditEntry, type Grade } from './schema';
+import { auditLogs, cohorts, memberships, runs, submissions, users, type AuditEntry, type Grade } from './schema';
 
 type SubmissionFilters = Page & { experimentId?: ExperimentId; grade?: Grade };
 
@@ -51,11 +51,13 @@ export function instructorRepository(db: Db) {
           id: submissions.id,
           runId: runs.id,
           userId: runs.userId,
+          studentName: users.name,
           experimentId: runs.experimentId,
           grade: submissions.grade,
           logHash: submissions.logHash,
           createdAt: submissions.createdAt,
-        }).from(submissions).innerJoin(runs, eq(submissions.runId, runs.id)).where(filtered)
+        }).from(submissions).innerJoin(runs, eq(submissions.runId, runs.id))
+          .innerJoin(users, eq(runs.userId, users.id)).where(filtered)
           .orderBy(desc(submissions.createdAt), desc(submissions.id)).limit(limit).offset((page - 1) * limit);
         const hints = await tx.execute<{ code: string; count: number }>(sql`
           SELECT entry.hint->>'code' AS code, count(*)::int AS count

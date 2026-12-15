@@ -4,7 +4,7 @@ import { ApiRequestError } from '../sync/http';
 import { catalogueQuery, experimentQuery } from './api';
 import { AuthPage } from './AuthPage';
 import { ExperimentCatalogue, ExperimentOverview } from './Experiments';
-import { requireUser } from './navigation';
+import { requireInstructor, requireUser } from './navigation';
 import { AppShell, NotFound, RouteError } from './Shell';
 import './app.css';
 
@@ -45,6 +45,26 @@ export function createLabRoutes(queryClient: QueryClient): RouteObject[] {
           path: '/experiments/:experimentId/lab/:runId',
           loader: ({ request }) => requireUser(queryClient, request),
           lazy: async () => ({ Component: (await import('../lab/LabPage')).default }),
+        },
+        {
+          path: '/runs',
+          loader: ({ request }) => requireUser(queryClient, request),
+          lazy: async () => ({ Component: (await import('../history/RunHistoryPage')).default }),
+        },
+        {
+          path: '/reports/:submissionId',
+          loader: ({ request }) => requireUser(queryClient, request),
+          lazy: async () => ({ Component: (await import('../reports/ReportPage')).default }),
+        },
+        {
+          path: '/instructor',
+          loader: ({ request }) => requireInstructor(queryClient, request),
+          lazy: async () => ({ Component: (await import('../instructor/InstructorPage')).default }),
+        },
+        {
+          path: '/instructor/runs/:runId/replay',
+          loader: ({ request }) => requireInstructor(queryClient, request),
+          lazy: async () => ({ Component: (await import('../replay/ReplayPage')).default }),
         },
       ],
     },

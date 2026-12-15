@@ -33,6 +33,19 @@
   text-decoration: none;
 }
 
+.app-nav-pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .15rem .8rem;
+  align-items: center;
+}
+.app-nav-pages a {
+  color: var(--app-teal);
+  text-underline-offset: .22em;
+  padding: .35rem .15rem;
+}
+.app-nav-pages a[aria-current="page"] { font-weight: 800; }
+
 .app-account {
   min-width: 0;
   display: flex;

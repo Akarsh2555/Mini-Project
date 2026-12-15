@@ -2,7 +2,7 @@ import type { ExperimentDetails, ExperimentSummary, PageResponse, PublicUser, Ru
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { Link, useLoaderData, useNavigate, useRouteLoaderData } from 'react-router-dom';
-import { activeRunsQuery, createRun, experimentPath, labPath } from './api';
+import { activeRunsQuery, cohortMembershipsQuery, createRun, experimentPath, labPath } from './api';
 import { messageFor } from './Shell';
 
 export function ExperimentCatalogue() {
@@ -36,13 +36,16 @@ const profiles: Record<RunConfigSnapshot['profile'], string> = { realistic: 'Rea
 function OverviewContent({ experiment }: { experiment: ExperimentDetails }) {
   const user = useRouteLoaderData('protected') as PublicUser;
   const [profile, setProfile] = useState(experiment.config.profile);
+  const [cohortId, setCohortId] = useState('');
   const profileId = useId();
+  const cohortFieldId = useId();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const query = activeRunsQuery(experiment.id, user.id);
   const activeRuns = useQuery(query);
+  const memberships = useQuery({ ...cohortMembershipsQuery(user.id), enabled: user.role === 'student' });
   const begin = useMutation({
-    mutationFn: () => createRun(experiment.id, profile),
+    mutationFn: () => createRun(experiment.id, profile, cohortId),
     onSuccess: ({ run }) => {
       void queryClient.invalidateQueries({ queryKey: query.queryKey });
       navigate(labPath(experiment.id, run.id));
@@ -73,6 +76,14 @@ function OverviewContent({ experiment }: { experiment: ExperimentDetails }) {
               {experiment.profiles.map((option) => <option key={option} value={option}>{profiles[option]}</option>)}
             </select>
           </label>}
+          {!!memberships.data?.length && <label htmlFor={cohortFieldId}>Cohort
+            <select id={cohortFieldId} value={cohortId} onChange={(event) => setCohortId(event.target.value)}>
+              <option value="">Independent run</option>
+              {memberships.data.map((cohort) => <option key={cohort.id} value={cohort.id}>{cohort.name}</option>)}
+            </select>
+          </label>}
+          {memberships.isError && <p role="status">Cohort memberships could not be loaded.{' '}
+            <button type="button" onClick={() => { void memberships.refetch(); }}>Retry</button></p>}
           {begin.isError && <p role="alert" className="app-form-error">{messageFor(begin.error)}</p>}
           <button type="submit" className="app-button app-button-primary" disabled={begin.isPending}>
             {begin.isPending ? 'Opening bench…' : 'Start new run'}

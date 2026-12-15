@@ -40,6 +40,7 @@ it('publishes the four experiments, their content, and a route-complete OpenAPI 
         parameters: expect.arrayContaining([expect.objectContaining({ name: 'idempotency-key' })]) } },
       '/api/v1/runs/{runId}/events': { get: expect.any(Object) },
       '/api/v1/submissions/{submissionId}/report': { get: { responses: { 200: { content: { 'text/csv': expect.any(Object) } } } } },
+      '/api/v1/cohorts': { get: { security: [{ session: [] }] } },
       '/api/v1/instructor/cohorts/{cohortId}/submissions': { get: expect.any(Object) },
       '/api/v1/instructor/runs/{runId}/replay': { get: expect.any(Object) },
       '/api/v1/admin/users/{userId}/role': { patch: expect.any(Object) },
@@ -56,7 +57,7 @@ it('uses one error envelope for authentication, invalid input, CSRF, missing API
       ['GET', '/auth/me'], ['POST', '/auth/logout'], ['GET', '/runs'], ['POST', '/runs'],
       ['GET', `/runs/${id}`], ['GET', `/runs/${id}/events`], ['POST', `/runs/${id}/actions`],
       ['POST', `/runs/${id}/submit`], ['POST', `/runs/${id}/reset`], ['GET', `/runs/${id}/report`],
-      ['GET', `/submissions/${id}/report`], ['GET', '/instructor/cohorts'], ['POST', '/instructor/cohorts'],
+      ['GET', `/submissions/${id}/report`], ['GET', '/cohorts'], ['GET', '/instructor/cohorts'], ['POST', '/instructor/cohorts'],
       ['GET', `/instructor/cohorts/${id}/submissions`], ['GET', `/instructor/runs/${id}/replay`],
       ['PATCH', `/admin/users/${id}/role`],
     ] as const;
