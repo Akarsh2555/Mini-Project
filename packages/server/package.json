@@ -1,0 +1,19 @@
+{
+  "name": "@lab/server",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "dependencies": {
+    "@fastify/cookie": "^11.0.0",
+    "@fastify/cors": "^11.0.0",
+    "@fastify/helmet": "^13.0.0",
+    "@lab/contracts": "*",
+    "@lab/db": "*",
+    "@lab/engine": "*",
+    "fastify": "^5.12.9",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "drizzle-orm": "^0.45.0"
+  }
+}

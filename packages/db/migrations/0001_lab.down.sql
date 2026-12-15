@@ -1,0 +1,16 @@
+DROP TABLE lab_legacy_imports;
+DROP TABLE lab_audit_logs;
+DROP TABLE lab_submissions;
+DROP FUNCTION lab_reject_submission_mutation();
+DROP TABLE lab_action_batches;
+DROP TABLE lab_run_events;
+DROP TABLE lab_runs;
+DROP TABLE lab_cohort_memberships;
+DROP TABLE lab_cohorts;
+DROP TABLE lab_auth_sessions;
+DROP TABLE lab_users;
+DROP TYPE lab_noise_profile;
+DROP TYPE lab_run_status;
+DROP TYPE lab_experiment;
+DROP TYPE lab_grade;
+DROP TYPE lab_role;

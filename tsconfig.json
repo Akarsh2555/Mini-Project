@@ -19,8 +19,10 @@
     "baseUrl": ".",
     "paths": {
       "@lab/core": ["packages/core/src/index.ts"],
-      "@lab/engine": ["packages/engine/src/index.ts"]
+      "@lab/engine": ["packages/engine/src/index.ts"],
+      "@lab/contracts": ["packages/contracts/src/index.ts"],
+      "@lab/db": ["packages/db/src/index.ts"]
     }
   },
-  "include": ["packages/**/*.ts", "tools/**/*.ts", "vite*.config.ts"]
+  "include": ["packages/**/*.ts", "tools/**/*.ts", "vite*.config.ts", "vitest*.config.ts"]
 }

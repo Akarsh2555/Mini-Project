@@ -1,0 +1,12 @@
+{
+  "name": "@lab/contracts",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "dependencies": {
+    "@lab/engine": "*",
+    "zod": "^4.4.3"
+  }
+}

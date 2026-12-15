@@ -1,0 +1,261 @@
+{
+  "engineVersion": "v1",
+  "seed": "42",
+  "fixtures": {
+    "klystron-tuning": {
+      "sha256": "d894c04503ec045476018edb8bd7c3ef1c21080f6ac22bdae1100eacc290ebc2",
+      "events": [
+        {
+          "seq": 0,
+          "eventType": "control",
+          "payload": {
+            "id": "bench:assemble",
+            "value": 1
+          }
+        },
+        {
+          "seq": 1,
+          "eventType": "control",
+          "payload": {
+            "id": "power",
+            "value": 1
+          }
+        },
+        {
+          "seq": 2,
+          "eventType": "control",
+          "payload": {
+            "id": "beam",
+            "value": 300
+          }
+        },
+        {
+          "seq": 3,
+          "eventType": "control",
+          "payload": {
+            "id": "repeller",
+            "value": -205
+          }
+        }
+      ],
+      "samples": {
+        "detector_mV": 61.565403468791814,
+        "sourcePower_mW": 25,
+        "beamCurrent_mA": 12.12757001951771
+      }
+    },
+    "waveguide-measurement": {
+      "sha256": "cfad40dce7edb728e970e28fdba634a06a7324a52f60075da6e04a1072e18152",
+      "events": [
+        {
+          "seq": 0,
+          "eventType": "control",
+          "payload": {
+            "id": "bench:assemble",
+            "value": 1
+          }
+        },
+        {
+          "seq": 1,
+          "eventType": "control",
+          "payload": {
+            "id": "supplyOn",
+            "value": 1
+          }
+        },
+        {
+          "seq": 2,
+          "eventType": "control",
+          "payload": {
+            "id": "beamV",
+            "value": 300
+          }
+        },
+        {
+          "seq": 3,
+          "eventType": "control",
+          "payload": {
+            "id": "repellerV",
+            "value": -205
+          }
+        },
+        {
+          "seq": 4,
+          "eventType": "control",
+          "payload": {
+            "id": "amOn",
+            "value": 1
+          }
+        },
+        {
+          "seq": 5,
+          "eventType": "control",
+          "payload": {
+            "id": "carriage_mm",
+            "value": 102.48
+          }
+        }
+      ],
+      "samples": {
+        "acAmplitude_V": 0.1173523610402118,
+        "coarseDrum_mm": 11.5,
+        "beamCurrent_A": 0.012127570019517711
+      }
+    },
+    "swr-reflection": {
+      "sha256": "8be1ad775e36fb44c18e2d4814c03719d056b40f9547ea8804b36184e32a28cc",
+      "events": [
+        {
+          "seq": 0,
+          "eventType": "control",
+          "payload": {
+            "id": "bench:assemble",
+            "value": 1
+          }
+        },
+        {
+          "seq": 1,
+          "eventType": "control",
+          "payload": {
+            "id": "beamV",
+            "value": 300
+          }
+        },
+        {
+          "seq": 2,
+          "eventType": "control",
+          "payload": {
+            "id": "repellerV",
+            "value": -205
+          }
+        },
+        {
+          "seq": 3,
+          "eventType": "control",
+          "payload": {
+            "id": "tunerDepth_mm",
+            "value": 1
+          }
+        },
+        {
+          "seq": 4,
+          "eventType": "control",
+          "payload": {
+            "id": "carriage_mm",
+            "value": 76.13
+          }
+        }
+      ],
+      "samples": {
+        "meterPower_W": 0.00016871535080854687,
+        "meterReading": -8.071731360928233,
+        "lambdaG_mm": 43.35049649892222
+      }
+    },
+    "cutoff-frequency": {
+      "sha256": "ac480d058161d0e71120918dfd33eac491503afb19a22c240fb695fc7ab083db",
+      "events": [
+        {
+          "seq": 0,
+          "eventType": "place",
+          "payload": {
+            "components": [
+              {
+                "id": "klystron",
+                "kind": "klystron"
+              },
+              {
+                "id": "isolator",
+                "kind": "isolator"
+              },
+              {
+                "id": "wavemeter",
+                "kind": "wavemeter"
+              },
+              {
+                "id": "attenuator",
+                "kind": "attenuator"
+              },
+              {
+                "id": "slotted",
+                "kind": "slotted"
+              },
+              {
+                "id": "short",
+                "kind": "short"
+              }
+            ],
+            "logicalTime_s": 0.25
+          }
+        },
+        {
+          "seq": 1,
+          "eventType": "link",
+          "payload": {
+            "links": [
+              {
+                "from": "klystron",
+                "to": "isolator",
+                "bolted": true
+              },
+              {
+                "from": "isolator",
+                "to": "wavemeter",
+                "bolted": true
+              },
+              {
+                "from": "wavemeter",
+                "to": "attenuator",
+                "bolted": true
+              },
+              {
+                "from": "attenuator",
+                "to": "slotted",
+                "bolted": true
+              },
+              {
+                "from": "slotted",
+                "to": "short",
+                "bolted": true
+              }
+            ],
+            "logicalTime_s": 0.5
+          }
+        },
+        {
+          "seq": 2,
+          "eventType": "control",
+          "payload": {
+            "id": "beamV",
+            "value": 300,
+            "logicalTime_s": 0.75
+          }
+        },
+        {
+          "seq": 3,
+          "eventType": "control",
+          "payload": {
+            "id": "repellerV",
+            "value": -205,
+            "logicalTime_s": 1
+          }
+        },
+        {
+          "seq": 4,
+          "eventType": "control",
+          "payload": {
+            "id": "amOn",
+            "value": true,
+            "logicalTime_s": 1.25
+          }
+        }
+      ],
+      "samples": {
+        "freq_Hz": 9531120879.121891,
+        "supplyCurrent_A": 0.012127570019517711,
+        "detectorV_V": 0.0526963106949975,
+        "lambdaG_m": 0.04334081656129395
+      }
+    }
+  }
+}

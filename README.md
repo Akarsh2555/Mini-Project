@@ -13,6 +13,41 @@ self-contained HTML file** that runs from `file://`.
 
 ## Quick start
 
+### PostgreSQL API
+
+The full-stack pivot adds the Phase 1 API alongside the existing bench. The React client will use this API in the next phase. The current browser bench still uses the legacy hosted or offline build below.
+
+Create a PostgreSQL database, copy `.env.example` to `.env`, then set `DATABASE_URL` and `SESSION_SECRET`. Set a random secret for production. A suitable value can be generated with `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`.
+
+```bash
+npm ci
+npm run db:migrate
+npm run build:api
+npm run start:api
+```
+
+Use `npm run dev:api` for an API server that reloads on edits. The default address is `http://127.0.0.1:5174`. `/healthz` checks the process, `/readyz` checks PostgreSQL connectivity, and `/api/v1/openapi.json` documents the API. For local development with a separate frontend origin, set `CORS_ORIGIN` to that exact origin and send cookies with requests. Mutations require `X-Lab-CSRF: 1`. Registration creates student accounts with passwords of 12–256 characters. Sessions slide for seven days. Login and registration share process-local limiters of 10 requests per minute per IP and per normalized email. Action batches are limited to 120 requests per minute per user.
+
+A batch accepts up to 100 actions with a `baseRevision` and an `Idempotency-Key` header. When a request times out, retry with the same key and body to recover its original response. A stale revision returns the current revision and cached view. Browser clients can rebuild the engine from the run's `configSnapshot` and pages of `/api/v1/runs/:runId/events?snapshotSeq=<sequence>`. Pass a new key after rebasing a batch. Submit calculation answers in SI units to the run’s `/submit` endpoint. Report downloads use `?format=json` or `?format=csv`. Submitted reports are also addressable by submission ID.
+
+The API stores a signed 64-bit run seed as PostgreSQL `bigint` and sends it as decimal text. The v1 adapter preserves existing 32-bit seeds and folds both words of other seeds into the existing engine seed. Each run stores its engine version and calibration snapshot. A change that affects replay must retain the previous engine version and add a versioned golden replay fixture.
+
+#### Accounts, enrollments, and legacy import
+
+Use `db:seed` for the first administrator or instructor. The command reads a compatible scrypt digest from `LAB_SEED_PASSWORD_HASH`. This PowerShell command masks the password at the prompt.
+
+```powershell
+$env:LAB_SEED_PASSWORD_HASH = Read-Host -Prompt 'Password' -MaskInput | node --import tsx --input-type=module -e 'import {hashPassword} from "./packages/server/src/v1/auth-password.ts"; let input = ""; for await (const chunk of process.stdin) input += chunk; console.log(await hashPassword(input.replace(/\r?\n$/, "")));'
+npm run db:seed -- --email admin@example.test --role admin
+Remove-Item Env:LAB_SEED_PASSWORD_HASH
+```
+
+For existing instructor and student accounts, enroll the student with `npm run db:seed -- --instructor teacher@example.test --student student@example.test --cohort "Microwave Engineering"`.
+
+Legacy files have no account identity. Create an owner map with a `files` object keyed by each relative legacy filename and valued by the destination user UUID. Practical paths start with `practicals/`. Preview replay with `npm run db:import-bench-data -- --owner-map owners.json --dry-run`, then run the command without `--dry-run` to import. Repeat imports of the same file are safe. The practical files contain no calibration version, so they use the pinned baseline calibration.
+
+The opt-in PostgreSQL verification suite runs with `LAB_TEST_DATABASE_URL` set and `npm run test:postgres`. Use a test database account with permission to create an isolated schema. The suite exercises migration up/down and uses a unique schema for each run. `npm test` does not connect to PostgreSQL.
+
 ### Server-backed bench
 
 Run `npm run build:hosted` and `npm start`, then open [the local lab](http://127.0.0.1:5174). Node 20 or newer is required. `LAB_PORT` and `LAB_DATA_DIR` override the local port and the storage directory (`.bench-data` by default). This mode uses a same-origin API and a browser session cookie to restore a run after reload. The server stores a revision, the calibration configuration, and the deterministic event log per session. Reset starts a fresh experiment within the current session. The built-in file store is intended for a single server process.
