@@ -1,8 +1,8 @@
-import { acquireFrame, drawScope, PERIOD_S, signalLevels, triggerPhase, type ScopeFrame, type ScopeSettings, type ScopeSignal } from './cro';
+import { acquireFrame, drawScope, periodOf, signalLevels, triggerPhase, type ScopeFrame, type ScopeSettings, type ScopeSignal } from './cro';
 import { mountKnob } from './knob';
 
 // The compact control groups and measurement bar follow the Virtual School Oscilloscope reference.
-export const scopeControls = `
+const scopeControls = `
   <details class="scope-controls">
     <summary>CRO controls</summary>
     <div class="scope-settings">
@@ -24,6 +24,36 @@ export const scopeControls = `
       <div class="scope-actions"><button data-action="scope-autoset">Autoset</button><button data-action="scope-save">Save PNG</button></div>
     </div>
   </details>`;
+
+/** Shared instrument face; each mounted experiment gets its own labelled controls. */
+export function scopeMarkup(prefix: string): string {
+  return `<section class="scope-dock scope-instrument" aria-label="Live oscilloscope and supply current">
+  <div class="scope-face">
+    <div class="scope-screen">
+      <canvas data-role="cro" width="720" height="220" aria-label="Oscilloscope trace"></canvas>
+      <i class="scope-cursor" data-role="scope-marker-a" hidden></i>
+      <i class="scope-cursor" data-role="scope-marker-b" hidden></i>
+    </div>
+    <div class="scope-instrument-strip">
+      <div class="scope-readings">
+        <strong data-role="scope-measure"></strong>
+        <span data-role="scope-scale"></span>
+        <span data-role="scope-delta"></span>
+      </div>
+      <div class="scope-monitor">
+        <span>Beam current <strong data-role="supply-current">0.000 mA</strong></span>
+        <span data-role="active-mode">Source idle</span>
+      </div>
+      <div class="scope-primary">
+        <div class="scope-adjustment"><div class="scope-dial" data-role="scope-dial-gain" title="CRO volts per division"></div><span>V/div</span></div>
+        <div class="scope-adjustment"><div class="scope-dial" data-role="scope-dial-time" title="CRO time per division"></div><span>Time/div</span></div>
+        <div class="scope-sweep"><button data-action="scope-run">Hold</button><span data-role="scope-status">Auto sweep</span></div>
+      </div>
+    </div>
+  </div>
+  ${scopeControls.replace(/(id|for)="scope-/g, `$1="${prefix}-scope-`)}
+</section>`;
+}
 
 export function mountScope(root: HTMLElement, sample: () => ScopeSignal, frameTime: (ms: number) => void): () => void {
   const display = root.querySelector<HTMLCanvasElement>('[data-role="cro"]');
@@ -108,7 +138,11 @@ export function mountScope(root: HTMLElement, sample: () => ScopeSignal, frameTi
     }
     drawScope(canvas, displayed, s, frame?.phase_s ?? 0);
     const [lo, hi] = signalLevels(displayed, s.coupling);
-    text('measure', s.spectrum ? '0–16 kHz · amplitude per bin' : `${((hi - lo) * 1000).toFixed(1)} mVpp · ${hi > lo ? '1.00 kHz' : 'steady level'}`);
+    const rate_kHz = 1 / (periodOf(displayed) * 1000);
+    const swing_mV = (hi - lo) * 1000;
+    const swing = swing_mV > 0 && swing_mV < 0.05 ? '<0.1' : swing_mV.toFixed(1);
+    text('measure', s.spectrum ? `0–${+(16 * rate_kHz).toFixed(2)} kHz · amplitude per bin`
+      : `${swing} mVpp · ${hi > lo ? `${rate_kHz.toFixed(2)} kHz` : 'steady level'}`);
     const gain = `${s.voltsPerDiv * 1000} mV/div`;
     text('scale', s.spectrum ? gain : `${gain} · ${s.timePerDiv_s * 1000} ms/div`);
     text('status', held ? 'Held' : s.trigger === 'single' ? ({ ready: 'Ready', armed: 'Armed', captured: 'Captured' }[single])
@@ -158,7 +192,11 @@ export function mountScope(root: HTMLElement, sample: () => ScopeSignal, frameTi
     const level = input('level');
     const x = input('x');
     const y = input('y');
-    if (time) time.value = String(PERIOD_S / 5);
+    if (time instanceof HTMLSelectElement) {
+      const ideal = periodOf(sample()) / 5;
+      const nearest = [...time.options].reduce((best, next) => Math.abs(Number(next.value) - ideal) < Math.abs(Number(best.value) - ideal) ? next : best);
+      time.value = nearest.value;
+    }
     if (level) level.value = '';
     if (x) x.value = '0';
     if (y) y.value = '0';
@@ -180,7 +218,7 @@ export function mountScope(root: HTMLElement, sample: () => ScopeSignal, frameTi
     const measurement = root.querySelector('[data-role="scope-measure"]')?.textContent ?? '';
     const delta = root.querySelector('[data-role="scope-delta"]')?.textContent ?? '';
     const s = settings();
-    const scale = s.spectrum ? '0–16 kHz' : `${s.timePerDiv_s * 1000} ms/div`;
+    const scale = s.spectrum ? `0–${+(16 / (periodOf(frame?.signal ?? sample()) * 1000)).toFixed(2)} kHz` : `${s.timePerDiv_s * 1000} ms/div`;
     ctx.fillText(`CRO  |  ${scale}  |  ${s.voltsPerDiv * 1000} mV/div`, 10, 20);
     ctx.fillText(delta ? `${measurement}  |  ${delta}` : measurement, 10, heading + canvas.height + 18);
     ctx.strokeStyle = '#9ab2a2';

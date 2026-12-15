@@ -4,6 +4,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { join } from 'node:path';
 import { benchView, runBenchAction, Session, type ExperimentConfig, type NoiseProfile, type SessionEvent } from '@lab/engine';
 import { object, RequestError, validateAction } from './validation';
+import { practicalRoutes } from './practicals';
 
 interface StoredSession {
   revision: number;
@@ -56,6 +57,7 @@ function requestOrigin(req: IncomingMessage): URL | undefined {
 
 export function createLabServer(cfg: ExperimentConfig, dataDir: string, htmlPath: string) {
   mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+  const practical = practicalRoutes(dataDir, requestBody, json);
   const restore = (id: string): StoredSession | undefined => {
     const file = join(dataDir, `${id}.json`);
     if (!existsSync(file)) return undefined;
@@ -92,6 +94,10 @@ export function createLabServer(cfg: ExperimentConfig, dataDir: string, htmlPath
       return;
     }
     const origin = requestOrigin(req);
+    if (path?.startsWith('/api/practicals/')) {
+      await practical(req, res, path, origin?.protocol === 'https:');
+      return;
+    }
     const id = sessionId(req);
     if (req.method === 'GET' && path === '/api/config') {
       json(res, 200, { config: (id && restore(id)?.config) || cfg });

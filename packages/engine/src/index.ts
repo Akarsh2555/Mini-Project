@@ -6,3 +6,6 @@ export * from './factory';
 export * from './session';
 export * from './report';
 export * from './bench-view';
+export * from './practical';
+export * from './practical-bench';
+export * from './practicals';

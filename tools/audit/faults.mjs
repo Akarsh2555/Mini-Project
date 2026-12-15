@@ -2,6 +2,7 @@
 import { chromium } from 'playwright';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { openExperiment } from '../browser-experiment.mjs';
 const base = pathToFileURL(resolve('dist/simulation/index.html')).href;
 const b = await chromium.launch();
 
@@ -12,7 +13,7 @@ async function student(seed, profile) {
   p.on('pageerror', (e) => errs.push(e.message));
   p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
   await p.goto(`${base}?seed=${seed}`);
-  await p.waitForSelector('[data-action="bolt-all"]');
+  await openExperiment(p, 'cutoff-frequency');
   await p.click('[data-action="bolt-all"]');                       // place + wire + bolt the reference bench
   await p.click(`[data-action="profile-${profile}"]`);
   const res = await p.evaluate(async () => {

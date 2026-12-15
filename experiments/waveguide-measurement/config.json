@@ -1,0 +1,49 @@
+{
+  "maxDetunedDip_dB": 0.1,
+  "supply": {
+    "id": "supplyOn",
+    "component": "klystron","label": "Klystron supply",
+    "min": 0,
+    "max": 1,
+    "step": 1,
+    "initial": 0,
+    "options": [{ "value": 0, "label": "Off" }, { "value": 1, "label": "On" }],
+    "affects": ["oscillating", "sourcePower_W", "beamCurrent_A"]
+  },
+  "modulation": {
+    "id": "amOn",
+    "component": "klystron","label": "Modulation",
+    "min": 0,
+    "max": 1,
+    "step": 1,
+    "initial": 0,
+    "options": [{ "value": 0, "label": "CW" }, { "value": 1, "label": "1 kHz square-wave AM" }],
+    "affects": ["acAmplitude_V", "dcLevel_V"]
+  },
+  "meterPower": {
+    "id": "meterPower",
+    "component": "meter","label": "Detector meter power",
+    "min": 0,
+    "max": 1,
+    "step": 1,
+    "initial": 1,
+    "options": [{ "value": 0, "label": "Off" }, { "value": 1, "label": "On" }],
+    "affects": ["meterStatus", "meter_V", "meterLevel_dB"]
+  },
+  "meterRange": {
+    "id": "meterRange_dB",
+    "component": "meter","label": "Detector meter sensitivity",
+    "min": -20,
+    "max": 40,
+    "step": 20,
+    "initial": 0,
+    "options": [
+      { "value": -20, "label": "1 V full scale" },
+      { "value": 0, "label": "100 mV full scale" },
+      { "value": 20, "label": "10 mV full scale" },
+      { "value": 40, "label": "1 mV full scale" }
+    ],
+    "affects": ["meterStatus", "meterFullScale_V", "meter_V", "meterLevel_dB"]
+  },
+  "provenance": "NV9004 Experiment 2 specifies AM and calls for higher meter sensitivity at each standing-wave minimum. The 1 kHz setting and nominal voltage reference come from the virtual WR-90 bench. The detector meter sensitivity steps define a simulated voltage instrument and are not NV9004 calibration data. The detuning limit is a simulation choice to limit residual wavemeter attenuation during the slotted-line scan."
+}

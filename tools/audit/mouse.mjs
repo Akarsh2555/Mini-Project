@@ -1,10 +1,13 @@
 import { chromium } from 'playwright';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { openExperiment } from '../browser-experiment.mjs';
 const url = pathToFileURL(resolve('dist/simulation/index.html')).href + '?seed=39';
 const b = await chromium.launch();
 const p = await (await b.newContext({ viewport: { width: 1360, height: 900 } })).newPage();
-await p.goto(url); await p.waitForSelector('[data-action="bolt-all"]'); await p.click('[data-action="bolt-all"]');
+await p.goto(url);
+await openExperiment(p, 'cutoff-frequency');
+await p.click('[data-action="bolt-all"]');
 await p.click('[data-action="profile-ideal"]');
 await p.evaluate(() => { const f = (id, k, n = 1) => { const e = document.querySelector(`[data-control="${id}"]`); for (let i = 0; i < n; i++) e.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })); };
   f('beamV', 'End'); f('repellerV', 'PageDown', 41); document.querySelector('[data-control="amOn"]').click(); f('carriage_mm', 'PageUp', 33); });

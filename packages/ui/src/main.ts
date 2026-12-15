@@ -13,6 +13,7 @@
 import './styles.css';
 import {
   parseConfig,
+  practicalModels,
   type BenchAction,
   toCsv,
   type ExperimentConfig,
@@ -24,8 +25,15 @@ import {
   type ReportModel,
 } from '@lab/engine';
 import { hashString } from '@lab/core';
+import { mountExperimentList } from './experiment-list';
+import { hostedPractical, localPractical } from './practical-client';
+import { mountPractical } from './practical-panel';
+import { klystronTuningPresentation } from './practicals/klystron-tuning';
+import { waveguideMeasurementPresentation } from './practicals/waveguide-measurement';
+import { swrReflectionPresentation } from './practicals/swr-reflection';
 import { mountKnob, type KnobHandle } from './knob';
-import { mountScope, scopeControls } from './scope-panel';
+import { mountScope, scopeMarkup } from './scope-panel';
+import { benchBackdrop } from './bench-art';
 import { connectedBench, localBench, type BenchClient } from './bench-client';
 import { CATALOG, DETECTOR_IMG, BENCH_W, BENCH_H, TABLE_Y, type CatalogEntry } from './catalog';
 import rawConfig from '../../../experiments/cutoff-frequency/config.json';
@@ -335,59 +343,12 @@ class Lab {
           </aside>
 
           <div class="stage">
-            <section class="scope-dock scope-instrument" aria-label="Live oscilloscope and supply current">
-              <div class="scope-face">
-                <div class="scope-screen">
-                  <canvas data-role="cro" width="720" height="220" aria-label="Oscilloscope trace"></canvas>
-                  <i class="scope-cursor" data-role="scope-marker-a" hidden></i>
-                  <i class="scope-cursor" data-role="scope-marker-b" hidden></i>
-                </div>
-                <div class="scope-instrument-strip">
-                  <div class="scope-readings">
-                    <strong data-role="scope-measure"></strong>
-                    <span data-role="scope-scale"></span>
-                    <span data-role="scope-delta"></span>
-                  </div>
-                  <div class="scope-monitor">
-                    <span>Beam current <strong data-role="supply-current">0.000 mA</strong></span>
-                    <span data-role="active-mode">Source idle</span>
-                  </div>
-                  <div class="scope-primary">
-                    <div class="scope-adjustment"><div class="scope-dial" data-role="scope-dial-gain" title="CRO volts per division"></div><span>V/div</span></div>
-                    <div class="scope-adjustment"><div class="scope-dial" data-role="scope-dial-time" title="CRO time per division"></div><span>Time/div</span></div>
-                    <div class="scope-sweep"><button data-action="scope-run">Hold</button><span data-role="scope-status">Auto sweep</span></div>
-                  </div>
-                </div>
-              </div>
-              ${scopeControls}
-            </section>
+            ${scopeMarkup('cutoff')}
             <p class="service-status" data-role="service-status" role="status"></p>
             <section class="panel bench-panel">
               <h2>Test bench</h2>
               <div class="bench" data-role="bench">
-                <svg class="bench-bg" viewBox="0 0 ${BENCH_W} ${BENCH_H}" preserveAspectRatio="none" aria-hidden="true">
-                  <defs>
-                    <pattern id="brick" width="64" height="32" patternUnits="userSpaceOnUse">
-                      <rect width="64" height="32" fill="#e6e8ea"/>
-                      <path d="M0 0H64M0 16H64M0 32H64M32 0V16M0 16V32M64 16V32" stroke="#c6cbcf" stroke-width="2" fill="none"/>
-                    </pattern>
-                    <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#000" stop-opacity=".14"/>
-                    </linearGradient>
-                    <linearGradient id="wood" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0" stop-color="#d9b77c"/><stop offset="1" stop-color="#b98e50"/>
-                    </linearGradient>
-                  </defs>
-                  <rect width="${BENCH_W}" height="${TABLE_Y - 10}" fill="url(#brick)"/>
-                  <rect width="${BENCH_W}" height="${TABLE_Y - 10}" fill="url(#shade)"/>
-                  <g fill="#fff"><rect x="90" width="150" height="9"/><rect x="420" width="150" height="9"/><rect x="750" width="150" height="9"/></g>
-                  <rect y="${TABLE_Y + 10}" width="${BENCH_W}" height="${BENCH_H - TABLE_Y - 10}" fill="#d3d6da"/>
-                  <path d="M0 352H${BENCH_W}M0 388H${BENCH_W}" stroke="#bcc1c6" stroke-width="2"/>
-                  <rect x="40" y="${TABLE_Y - 10}" width="920" height="20" rx="3" fill="url(#wood)" stroke="#8a6a37" stroke-width="1.5"/>
-                  <rect x="40" y="${TABLE_Y + 10}" width="920" height="7" fill="#946f3a"/>
-                  <rect x="78" y="${TABLE_Y + 17}" width="22" height="${BENCH_H - TABLE_Y - 17}" fill="#b78d4f"/>
-                  <rect x="900" y="${TABLE_Y + 17}" width="22" height="${BENCH_H - TABLE_Y - 17}" fill="#b78d4f"/>
-                </svg>
+                ${benchBackdrop('cutoff')}
                 <div class="bench-items" data-role="bench-items"></div>
                 <svg class="bench-wires" viewBox="0 0 ${BENCH_W} ${BENCH_H}" preserveAspectRatio="none" data-role="wires"></svg>
               </div>
@@ -1216,20 +1177,24 @@ class Lab {
 const mount = document.getElementById('app');
 if (mount) {
   const seed = initialSeed();
-  if (__LAB_HOSTED__) {
-    mount.textContent = 'Connecting to the bench…';
-    const start = (): void => {
-      void connectedBench(seed).then(({ bench, config }) => {
+  const entries = [klystronTuningPresentation, waveguideMeasurementPresentation, swrReflectionPresentation].map((presentation) => ({
+    ...presentation,
+    async mount(panel: HTMLElement) {
+      const model = practicalModels.get(presentation.id);
+      if (!model) throw new Error('This experiment could not be loaded.');
+      const client = __LAB_HOSTED__ ? await hostedPractical(model, seed) : localPractical(model, seed);
+      mountPractical(panel, presentation, model, client);
+    },
+  }));
+  mountExperimentList(mount, [...entries, {
+    id: 'cutoff-frequency', title: 'WR-90 cutoff frequency',
+    description: 'Assemble the slotted-line bench, find the guide wavelength, and estimate the cutoff frequency.',
+    async mount(panel) {
+      if (__LAB_HOSTED__) {
+        const { bench, config } = await connectedBench(seed);
         CFG = config;
-        new Lab(mount, seed, bench);
-      }).catch(() => {
-        mount.textContent = 'The bench server is unavailable. ';
-        const retry = document.createElement('button');
-        retry.textContent = 'Reconnect';
-        retry.addEventListener('click', start, { once: true });
-        mount.appendChild(retry);
-      });
-    };
-    start();
-  } else new Lab(mount, seed, localBench(CFG, seed));
+        new Lab(panel, seed, bench);
+      } else new Lab(panel, seed, localBench(CFG, seed));
+    },
+  }]);
 }

@@ -1058,6 +1058,92 @@ details.drawer[open] > summary::before {
   .short-plunger { transition: none; }
 }
 
+/* The experiment catalogue and the three rehearsal benches share one layout. */
+.experiment-catalog { max-width: 1050px; margin: 0 auto; padding: clamp(20px, 6vw, 64px) 16px; }
+.experiment-catalog h1 { font-size: clamp(1.65rem, 3vw, 2.45rem); }
+.experiment-catalog header p { margin: 6px 0 0; max-width: 68ch; color: #46535f; }
+.experiment-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+  list-style: none;
+  padding: 0;
+  margin: 24px 0 0;
+}
+.experiment-card {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  gap: 9px;
+  padding: 16px;
+  text-align: left;
+  color: #223229;
+  font-weight: 400;
+  border: 1px solid #a3bcb2;
+  box-shadow: 0 2px 5px #1e514018;
+}
+.experiment-card strong { font-family: Georgia, serif; font-size: 1.27rem; color: #123e31; }
+.experiment-source { font-size: .78rem; color: #465e55; }
+.experiment-link { margin-top: auto; color: #16533e; font-weight: 700; }
+.experiment-nav { padding: 10px 14px 0; }
+.experiment-nav button { padding: 4px 12px; min-height: 34px; }
+.practical-steps ol, .practical-connections ol { list-style: none; margin: 0; padding: 0; }
+.practical-steps li + li { margin-top: 4px; }
+.practical-steps button { width: 100%; border: 0; text-align: left; padding: 7px 8px; display: grid; }
+.practical-steps button[data-active] { background: #dcefe5; color: #173f30; }
+.practical-steps small { font-weight: 400; }
+.practical-steps small:empty { display: none; }
+.practical-main { min-width: 0; }
+.practical-apparatus { width: 9%; height: 23%; cursor: default; transform: translateX(-50%); }
+.practical-apparatus .item-label { margin-top: 0; }
+.practical-apparatus .item-media img { object-position: center bottom; }
+.practical-workbench :is([data-dial], [data-setting], [data-record]) { scroll-margin-top: min(44vh, 355px); }
+.practical-bench-scene .wire-main { fill: none; stroke-width: 3.2; stroke-linecap: round; }
+.practical-connections summary { cursor: pointer; font-weight: 700; }
+.practical-connections li { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.practical-connections li span { flex: 1 1 14rem; }
+.practical-connections small { display: block; }
+.practical-connections button { min-height: 32px; padding: 4px 7px; }
+.bench-device-face { display: block; min-width: 26px; width: 70%; height: 65%; min-height: 20px; margin: auto;
+  border: 2px solid #364247; border-radius: 3px; background: linear-gradient(180deg, #dce4e4, #869a9c); }
+.practical-instructions { padding-left: 20px; margin: 0 0 13px; }
+.practical-instructions li + li { margin-top: 5px; }
+.practical-controls { grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }
+.practical-readouts, .practical-answers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 156px), 1fr)); gap: 8px; }
+.practical-answers { margin-bottom: 10px; }
+.practical-checks:empty { display: none; }
+.practical-checks [data-passed='true'] { color: #174f37; }
+.practical-checks [data-passed='false'] { color: #822b20; }
+.practical-controls:empty, .practical-readouts:empty, .practical-status:empty { display: none; }
+.practical-control { min-width: 0; margin: 0; border: 1px solid #c4d0ca; border-radius: 5px; padding: 5px 7px 7px; }
+.practical-control legend { padding: 0 3px; font-family: var(--serif); font-size: .8rem; font-weight: 700; }
+.practical-control .knob-host { margin: 3px 0 6px; }
+.practical-control:not(fieldset) { display: grid; align-content: center; font-size: .84rem; font-weight: 650; }
+.practical-control :is(input, select) { display: block; width: 100%; min-width: 0; }
+.practical-control input[type='number'] { padding: 4px 6px; border: 1px solid #a5b5ad; border-radius: 4px; font: inherit; }
+.practical-readouts { margin: 12px 0; }
+.practical-readouts > div { background: #edf5ef; border-radius: 4px; padding: 7px 8px; overflow-wrap: anywhere; }
+.practical-readouts dt { font-size: .78rem; color: #345346; }
+.practical-readouts dd { margin: 2px 0 0; color: #153e2e; font-weight: 700; font-variant-numeric: tabular-nums; }
+.practical-plot { margin: 10px 0; background: #f2f8f2; border: 1px solid #aabeb0; border-radius: 5px; }
+.practical-plot canvas { display: block; width: 100%; height: clamp(142px, 24vw, 235px); }
+.practical-plot figcaption { font-size: .75rem; padding: 4px 8px 6px; color: #345346; }
+.practical-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.practical-actions h2 { flex: 1 1 auto; }
+.practical-actions button { padding: 5px 10px; min-height: 35px; font-size: .85rem; }
+.practical-status { margin: 0; padding: 6px 9px; background: #e8f3ed; border-radius: 4px; }
+.practical-reference { font-size: .76rem; color: #465e55; margin: 0; }
+[data-practical='records'] > div + div { border-top: 1px solid #d3e0d7; margin-top: 5px; padding-top: 5px; }
+[data-practical='records'] dt { font-weight: 700; }
+[data-practical='records'] dd { margin: 1px 0 0; }
+@media (max-width: 680px) {
+  .experiment-options { grid-template-columns: minmax(0,1fr); }
+  .practical-bench-scene .port { width: 11px; height: 11px; margin-top: -5px; border-width: 2px; }
+  .practical-bench-scene .port-in { left: -4px; }
+  .practical-bench-scene .port-out { right: -4px; }
+  .practical-bench-scene .port::after { inset: -4px; }
+}
+
 /* print: the dynamic report */
 @media print {
   .compact-current { display: none; }

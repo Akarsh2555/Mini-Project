@@ -1,5 +1,5 @@
 /**
- * UI-01 .. UI-15: browser acceptance cases from the test suite.
+ * UI-01 .. UI-16: browser acceptance cases from the test suite.
  *
  * Every case drives the page the way a student would - keys and pointer, never internal calls -
  * and the page is opened from file:// so the offline rule is exercised at the same time.
@@ -11,6 +11,7 @@ import { chromium } from 'playwright';
 import { resolve } from 'node:path';
 import { existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { openExperiment } from './browser-experiment.mjs';
 
 const FILE = resolve('dist/simulation/index.html');
 if (!existsSync(FILE)) {
@@ -29,8 +30,8 @@ const close = (a, b, tol) => Math.abs(a - b) <= tol;
 
 const browser = await chromium.launch({ headless: !headed });
 
-/** A fresh page with error capture; every case starts from a clean session. */
-async function freshPage(viewport = { width: 1280, height: 900 }) {
+/** A fresh page with error and network capture starts on the catalogue. */
+async function freshCatalogue(viewport) {
   const ctx = await browser.newContext({ viewport });
   const errors = [];
   const requests = [];
@@ -46,11 +47,17 @@ async function freshPage(viewport = { width: 1280, height: 900 }) {
     if (m.type() === 'error') errors.push('console: ' + m.text());
   });
   await page.goto(URL_);
+  return { ctx, page, errors, requests };
+}
+
+async function freshPage(viewport = { width: 1280, height: 900 }) {
+  const state = await freshCatalogue(viewport);
+  const { page } = state;
+  await openExperiment(page, 'cutoff-frequency');
   // The lab starts with a bare bench: controls only exist for equipment that has been placed.
-  await page.waitForSelector('[data-action="bolt-all"]', { timeout: 15000 });
   await page.click('[data-action="bolt-all"]');
   await page.waitForSelector('[data-control="beamV"]', { timeout: 15000 });
-  return { ctx, page, errors, requests };
+  return state;
 }
 
 const sliderValue = (page, id) =>
@@ -437,7 +444,7 @@ async function bringUp(page) {
   await bringUp(page);
   const v1 = await page.textContent('[data-role="meter-value"]');
   await page.reload();
-  await page.waitForSelector('[data-action="bolt-all"]');
+  await openExperiment(page, 'cutoff-frequency');
   const seed2 = await page.textContent('[data-role="seed"]');
   await bringUp(page);
   const v2 = await page.textContent('[data-role="meter-value"]');
@@ -486,6 +493,145 @@ async function bringUp(page) {
   }
   record('UI-15', 'CRO screen fills the instrument width and its integrated dials work at 360 px', integrated && adjusts);
   await ctx.close();
+}
+
+// --------------------------------------------------------------- UI-16 (experiment catalogue)
+{
+  const { ctx, page, errors, requests } = await freshCatalogue({ width: 360, height: 640 });
+  const problems = [];
+  const experiments = [
+    { id: 'klystron-tuning', beam: 'beam', repeller: 'repeller', supply: 'power', detector: 'detector_mV', observation: 'cw-peak' },
+    { id: 'waveguide-measurement', beam: 'beamV', repeller: 'repellerV', supply: 'supplyOn', modulation: 'amOn', detector: 'acAmplitude_V', observation: 'source' },
+    { id: 'swr-reflection', beam: 'beamV', repeller: 'repellerV', supply: 'supplyOn', detector: 'detectorV_V', observation: 'source' },
+  ];
+  // Keep a missing bench control from consuming Playwright's long default timeout for each case.
+  page.setDefaultTimeout(5000);
+  const catalogue = page.locator('.experiment-catalog');
+  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const back = async (panel, id) => {
+    await panel.locator('[data-action="all-experiments"]').press('Enter');
+    if (!await catalogue.isVisible() || await panel.isVisible()) problems.push(`${id} did not return to the list`);
+    const focus = await page.evaluate(() => document.activeElement?.getAttribute('data-experiment'));
+    if (focus !== id) problems.push(`${id} did not restore focus to its card`);
+  };
+  const enterValue = async (panel, id, value) => {
+    const field = panel.locator(`input[type="number"][data-setting="${id}"]`);
+    await field.fill(value);
+    await field.press('Tab');
+  };
+  const bench = (panel, ready) => panel.locator(`[data-practical="bench-state"][data-ready="${ready}"]`);
+  const readDetector = async (panel, key) => Number(await panel.locator(`[data-live-value="${key}"]`).textContent());
+  const setSource = async (panel, { supply, modulation, beam, repeller }) => {
+    if (supply) await panel.locator(`select[data-setting="${supply}"]`).selectOption('1');
+    if (modulation) await panel.locator(`select[data-setting="${modulation}"]`).selectOption('1');
+    await enterValue(panel, beam, '300');
+    await enterValue(panel, repeller, '-205');
+  };
+  try {
+    const ids = await catalogue.locator('[data-experiment]').evaluateAll((cards) => cards.map((card) => card.getAttribute('data-experiment')));
+    const expected = [...experiments.map(({ id }) => id), 'cutoff-frequency'];
+    if (!await catalogue.isVisible() || ids.join() !== expected.join() || await page.locator('[data-experiment-panel]:visible').count()) {
+      problems.push('manual experiment list was not the initial view');
+    }
+    if (await overflow() > 1) problems.push('catalogue overflows at 360 px');
+
+    const cutoff = await openExperiment(page, 'cutoff-frequency');
+    await cutoff.locator('[data-action="bolt-all"]').press('Enter');
+    await cutoff.locator('[data-control="beamV"]').press('PageUp');
+    const beamBefore = await sliderValue(page, 'beamV');
+    await back(cutoff, 'cutoff-frequency');
+
+    for (const experiment of experiments) {
+      const { id, beam, detector, observation } = experiment;
+      const panel = await openExperiment(page, id);
+      if (await catalogue.isVisible() || await page.locator('[data-experiment-panel]:visible').count() !== 1) {
+        problems.push(`${id} did not open as its own panel`);
+      }
+      if (await page.evaluate(() => window.scrollY) !== 0) problems.push(`${id} opened below the top of the page`);
+      if (await overflow() > 1) problems.push(`${id} overflows at 360 px`);
+      const next = panel.locator('[data-practical="next"]');
+      if (!await next.isDisabled()) problems.push(`${id} did not require an observation before continuing`);
+      await bench(panel, false).waitFor();
+      const beamField = panel.locator(`input[type="number"][data-setting="${beam}"]`);
+      if (await beamField.isVisible() && await beamField.isEnabled()) await setSource(panel, experiment);
+      if (await readDetector(panel, detector) > 0) problems.push(`${id} displayed detector voltage before wiring`);
+
+      // Connect the first pair of devices by hand before using the reference assembly.
+      await panel.locator('[data-setup-device="klystron"]').press('Enter');
+      await panel.locator('[data-setup-device="isolator"]').press('Enter');
+      const connections = panel.locator('details:has([data-practical="connections"])');
+      await connections.locator('summary').press('Enter');
+      await connections.locator('[data-output="0"]:enabled').press('Enter');
+      await connections.locator('[data-input="0"]:enabled').press('Enter');
+      const flange = connections.locator('[data-flange="0"]:enabled');
+      const boltedFlange = flange.filter({ hasText: /^Loosen$/ });
+      await flange.press('Enter');
+      await boltedFlange.waitFor();
+      if (!await bench(panel, false).isVisible()) problems.push(`${id} accepted a bench with only one joint bolted`);
+
+      await panel.locator('[data-action="practical-assemble"]').press('Enter');
+      await bench(panel, true).waitFor();
+      if (await overflow() > 1) problems.push(`${id} assembled bench overflows at 360 px`);
+      const beamDial = panel.locator(`[data-dial="${beam}"][role="slider"]`);
+      const minimum = Number(await beamDial.getAttribute('aria-valuemin'));
+      await beamDial.press('Home');
+      await beamDial.press('ArrowRight');
+      if (Number(await beamDial.getAttribute('aria-valuenow')) !== minimum + 1 || Number(await beamField.inputValue()) !== minimum + 1) {
+        problems.push(`${id} rotary beam control did not move by 1 V and update its exact-value field`);
+      }
+      await setSource(panel, experiment);
+      const powered = await readDetector(panel, detector);
+      if (!(powered > 0)) problems.push(`${id} did not display detector voltage after tuning the assembled bench`);
+      const scope = panel.locator('.scope-instrument');
+      if (!await scope.locator('canvas[data-role="cro"]').isVisible()) problems.push(`${id} did not display the bench CRO`);
+      const current = scope.locator('[data-role="supply-current"]');
+      const supplyCurrent = Number.parseFloat(await current.textContent());
+      if (!(supplyCurrent > 0)) problems.push(`${id} did not display live beam current beside the CRO`);
+      const gain = scope.getByRole('slider', { name: 'CRO volts per division' });
+      await gain.press('Home');
+      await gain.press('ArrowRight');
+      if (await scope.locator('[data-role="scope-vdiv"]').inputValue() !== '0.001') {
+        problems.push(`${id} integrated CRO gain dial did not update the volts-per-division setting`);
+      }
+
+      await boltedFlange.press('Enter');
+      await bench(panel, false).waitFor();
+      if (await readDetector(panel, detector) > 0) problems.push(`${id} retained detector voltage with an unbolted joint`);
+      if (Number.parseFloat(await current.textContent()) !== supplyCurrent) problems.push(`${id} changed beam current when an RF joint was loosened`);
+      const recordSource = panel.locator(`[data-record="${observation}"]`);
+      const observations = panel.locator('[data-practical="observations"]');
+      if (await recordSource.isVisible() && await recordSource.isEnabled()) {
+        await recordSource.press('Enter');
+        await panel.locator('[data-practical="status"]').filter({ hasText: /connect|bolt|assemble/i }).waitFor();
+      }
+      if (await observations.isVisible() || await next.isEnabled()) problems.push(`${id} recorded a measurement with a loose joint`);
+
+      await flange.press('Enter');
+      await bench(panel, true).waitFor();
+      const restored = await readDetector(panel, detector);
+      if (!close(restored, powered, 0.01)) problems.push(`${id} did not restore its detector voltage after rebolting`);
+      await recordSource.press('Enter');
+      await observations.waitFor();
+      await panel.locator('[data-practical="next"]:enabled').press('Enter');
+      if (await panel.locator('[data-practical="steps"] [aria-current="step"]').getAttribute('data-step') !== '1') {
+        problems.push(`${id} did not advance after recording`);
+      }
+      await back(panel, id);
+    }
+
+    await openExperiment(page, 'cutoff-frequency');
+    if (beamBefore !== 10 || await sliderValue(page, 'beamV') !== beamBefore ||
+      !(await cutoff.locator('[data-role="stage"]').textContent())?.trim().startsWith('ASSEMBLED')) {
+      problems.push('cutoff bench lost its state while switching experiments');
+    }
+    if (errors.length) problems.push(errors[0]);
+    if (requests.length) problems.push(`unexpected offline request to ${requests[0]}`);
+  } catch (error) {
+    problems.push(error instanceof Error ? error.message.split('\n')[0] : String(error));
+  } finally {
+    await ctx.close();
+  }
+  record('UI-16', 'Catalogue navigation, bench assembly, first measurements, and retained cutoff bench at 360 px', problems.length === 0, problems.join(' | '));
 }
 
 await browser.close();

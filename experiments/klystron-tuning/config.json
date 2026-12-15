@@ -1,0 +1,43 @@
+{
+  "controls": [
+    { "id": "power", "component": "klystron", "label": "Beam supply", "min": 0, "max": 1, "step": 1, "initial": 0, "affects": ["beamCurrent_mA", "sourcePower_mW"], "options": [{ "value": 0, "label": "Off" }, { "value": 1, "label": "On" }] },
+    { "id": "mode", "component": "klystron", "label": "Operating mode", "min": 0, "max": 2, "step": 1, "initial": 0, "affects": ["scopeTrace_mV"], "options": [{ "value": 0, "label": "CW" }, { "value": 1, "label": "AM" }, { "value": 2, "label": "FM" }] },
+    { "id": "beam", "component": "klystron", "label": "Beam voltage", "unit": "V", "min": 240, "max": 420, "step": 1, "initial": 240, "turns": 3, "pageStep": 10, "affects": ["beamCurrent_mA", "sourcePower_mW"] },
+    { "id": "repeller", "component": "klystron", "label": "Repeller voltage", "unit": "V", "min": -270, "max": -18, "step": 0.5, "initial": -18, "affects": ["sourcePower_mW", "drumSweep_dB"] },
+    { "id": "cavityPlunger", "component": "klystron", "label": "Klystron mount plunger", "unit": "mm", "min": 0, "max": 10, "step": 0.1, "initial": 5, "affects": ["sourcePower_mW", "drumSweep_dB"] },
+    { "id": "attenuation", "component": "attenuator", "label": "Attenuation", "unit": "dB", "min": 0, "max": 50, "step": 0.5, "initial": 0, "affects": ["detector_mV"] },
+    { "id": "plunger", "component": "detector", "label": "Detector plunger", "unit": "mm", "min": 0, "max": 30, "step": 0.1, "initial": 0, "affects": ["detector_mV"] },
+    { "id": "drum", "component": "wavemeter", "label": "Frequency-meter drum", "unit": "mm", "min": 0, "max": 40, "step": 0.01, "initial": 0, "turns": 10, "pageStep": 0.5, "affects": ["chart_GHz", "dip_dB"] },
+    { "id": "meterRange", "component": "meter", "label": "Microammeter DC range", "unit": "µA", "min": 20, "max": 2000, "step": 1, "initial": 2000, "affects": ["detectorCurrent_uA", "meterStatus"], "options": [{ "value": 20, "label": "20 µA DC" }, { "value": 200, "label": "200 µA DC" }, { "value": 2000, "label": "2000 µA DC" }] },
+    { "id": "amAmplitude", "component": "klystron", "label": "AM amplitude", "unit": "Vpp", "min": 0, "max": 110, "step": 1, "initial": 55, "affects": ["envelope_mVpp"] },
+    { "id": "amFrequency", "component": "klystron", "label": "AM frequency", "unit": "Hz", "min": 500, "max": 2000, "step": 10, "initial": 1000, "affects": ["modulation_Hz", "scopeTime_ms"] },
+    { "id": "fmAmplitude", "component": "klystron", "label": "FM sweep width", "unit": "Vpp", "min": 0, "max": 60, "step": 1, "initial": 30, "affects": ["sweep_V"] },
+    { "id": "fmFrequency", "component": "klystron", "label": "FM sweep rate", "unit": "Hz", "min": 50, "max": 150, "step": 1, "initial": 100, "affects": ["sweepPeriod_ms", "scopeTime_ms"] }
+  ],
+  "cavity": {
+    "capacitanceChange_per_mm": 0.004,
+    "matchedPosition_mm": 5,
+    "mountLoadedQ": 35,
+    "provenance": "Placeholder geometry and loaded Q for the mechanically tuned cavity and fixed waveguide launch. The ratios approximate a capacitive tuning screw and the mount's resonant coupling around the matched position."
+  },
+  "ammeter": {
+    "detectorLoad_ohm": 1000,
+    "counts": 20000,
+    "provenance": "Placeholder detector output load and DC meter resolution. Full-scale ranges are representative teaching settings for the virtual instrument."
+  },
+  "measurement": {
+    "minDip_dB": 1,
+    "minPeakFraction": 0.97,
+    "halfPowerTolerance": 0.06,
+    "provenance": "Half-power endpoints define the virtual electronic tuning range. Detection and acceptance thresholds are teaching settings for the simulated meter."
+  },
+  "scope": {
+    "amWindow_ms": 6,
+    "modeSamples": 161,
+    "drumCoarseSamples": 121,
+    "drumFineSamples": 61,
+    "drumFineWindow_mm": 0.25,
+    "provenance": "Sampling and display resolution chosen for the virtual instruments."
+  },
+  "provenance": "NV9004 learning material, pp. 4–6 and 13–16, for supply limits, AM/FM controls and the procedure. IIT Roorkee Virtual Labs reflex klystron simulation informs bench wiring, the DC microammeter and recording the power versus repeller voltage. Wavemeter, attenuator and detector calibration reuse the shared bench model."
+}

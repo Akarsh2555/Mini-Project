@@ -1,4 +1,4 @@
-import { acquireFrame, scopeSpectrum, signalLevels, triggerPhase, type ScopeSettings } from './cro';
+import { acquireFrame, periodOf, scopeSpectrum, signalLevels, triggerPhase, type ScopeSettings } from './cro';
 
 const settings: ScopeSettings = {
   voltsPerDiv: 0.05, timePerDiv_s: 0.0005, coupling: 'DC', trigger: 'auto', edge: 'rising',
@@ -36,4 +36,16 @@ it('preserves a held frame and requires a trigger even in spectrum view', () => 
   expect(acquireFrame(captured, different, {
     ...settings, trigger: 'normal', coupling: 'AC', edge: 'falling',
   }, true)).toMatchObject({ signal: different, coupling: 'AC', phase_s: 0.0005 });
+});
+
+it('triggers on the sampled sweep rather than treating it as a 1 kHz rectangle', () => {
+  const signal = { ac_V: 0.04, dc_V: 0.025, amOn: true, modulation_Hz: 125, trace_mV: [5, 45, 5] };
+  expect(periodOf(signal)).toBeCloseTo(0.008, 12);
+  expect(signalLevels(signal, 'AC')[0]).toBeCloseTo(-0.02, 12);
+  expect(signalLevels(signal, 'AC')[1]).toBeCloseTo(0.02, 12);
+  expect(triggerPhase(signal, settings)).toBeCloseTo(0.002, 12);
+  expect(triggerPhase(signal, { ...settings, edge: 'falling', coupling: 'AC' })).toBeCloseTo(0.006, 12);
+  const bins = scopeSpectrum(signal, 'AC');
+  expect(bins[0]).toBeCloseTo(0, 12);
+  expect(bins[24]).toBeLessThan((bins[8] ?? 0) / 7);
 });

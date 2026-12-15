@@ -4,6 +4,7 @@ import { chromium } from 'playwright';
 import { resolve } from 'node:path';
 import { existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { openExperiment } from './browser-experiment.mjs';
 
 const file = resolve('dist/simulation/index.html');
 if (!existsSync(file)) { console.error('BLOCKED: run `npm run build` first'); process.exit(2); }
@@ -24,7 +25,7 @@ page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
 page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
 
 await page.goto(pathToFileURL(file).href);
-await page.waitForSelector('[data-action="bolt-all"]');
+await openExperiment(page, 'cutoff-frequency');
 // The bench starts empty; controls exist only for equipment that has been placed.
 await page.click('[data-action="bolt-all"]');
 await page.waitForTimeout(1200);

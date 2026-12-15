@@ -47,6 +47,25 @@ it('validates, computes, and persists a bench session across server restarts', a
 
   try {
     await start();
+    // The catalogue exercises each have their own stored cookie and action history.
+    const practicals = await Promise.all(['klystron-tuning', 'waveguide-measurement', 'swr-reflection'].map(async (id) => {
+      const path = `/api/practicals/${id}`;
+      const response = await post(path, { seed: 7 });
+      expect(response.status).toBe(201);
+      return { path, cookie: response.headers.get('set-cookie')?.split(';')[0] ?? '', initial: await response.json() };
+    }));
+    const klystron = practicals[0];
+    const waveguide = practicals[1];
+    if (!klystron || !waveguide) throw new Error('Expected the catalogue sessions.');
+    const practicalAction = (revision: number, action: object) => fetch(`${base}${klystron.path}/action`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: klystron.cookie }, body: JSON.stringify({ revision, action }),
+    });
+    expect((await practicalAction(0, { type: 'control', id: 'beam', value: 999 })).status).toBe(422);
+    expect((await practicalAction(0, { type: 'control', id: 'beam', value: 300 })).status).toBe(200);
+    expect((await practicalAction(0, { type: 'control', id: 'beam', value: 301 })).status).toBe(409);
+    expect(await fetch(`${base}${waveguide.path}`, { headers: { Cookie: waveguide.cookie } }).then((res) => res.json())).toEqual(waveguide.initial);
+    expect((await fetch(`${base}${waveguide.path}`, { headers: { Cookie: klystron.cookie } })).status).toBe(404);
+
     const rejected = await fetch(`${base}/api/session`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Origin: 'https://elsewhere.invalid' },
@@ -109,6 +128,8 @@ it('validates, computes, and persists a bench session across server restarts', a
     legacy.config.models.klystron['supplyCurrentAtAnchor_A'] = 1.9;
     await writeFile(saved, JSON.stringify(legacy));
     await start();
+    const savedPractical = await fetch(`${base}${klystron.path}`, { headers: { Cookie: klystron.cookie } }).then((res) => res.json());
+    expect(savedPractical).toMatchObject({ revision: 1, values: { beam: 300 } });
     const restored = await state(await fetch(`${base}/api/session`, { headers: { Cookie: cookie } }));
     expect(restored).toEqual(committed);
     const calibration = await fetch(`${base}/api/config`, { headers: { Cookie: cookie } }).then((res) => res.json());

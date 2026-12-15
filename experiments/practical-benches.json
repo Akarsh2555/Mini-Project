@@ -1,0 +1,31 @@
+{
+  "klystron-tuning": {
+    "through": ["klystron", "isolator", "wavemeter", "attenuator", "detector", "meter"],
+    "branches": [],
+    "powerOff": { "power": 0 },
+    "answers": [
+      { "key": "tuningRange_MHz", "relative": 0.02, "absolute": 0.25 },
+      { "key": "sensitivity_MHz_per_V", "relative": 0.03, "absolute": 0.03 }
+    ]
+  },
+  "waveguide-measurement": {
+    "through": ["klystron", "isolator", "wavemeter", "attenuator", "slotted", "short"],
+    "branches": [["slotted", "detector"], ["detector", "meter"]],
+    "powerOff": { "beamV": 0 },
+    "answers": [
+      { "key": "lambdaG_m", "relative": 0.015, "absolute": 0.0002 },
+      { "key": "lambda0_m", "relative": 0.015, "absolute": 0.0002 },
+      { "key": "frequencyCalculated_Hz", "relative": 0.005, "absolute": 5000000 }
+    ]
+  },
+  "swr-reflection": {
+    "through": ["klystron", "isolator", "wavemeter", "attenuator", "slotted", "tuner", "matched"],
+    "branches": [["slotted", "detector"], ["detector", "meter"]],
+    "powerOff": { "beamV": 0 },
+    "answers": [
+      { "key": "lowSwr", "relative": 0.025, "absolute": 0.03 },
+      { "key": "lowReflection", "relative": 0.03, "absolute": 0.015 },
+      { "key": "doubleSwr", "relative": 0.03, "absolute": 0.3 }
+    ]
+  }
+}

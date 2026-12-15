@@ -17,6 +17,16 @@ self-contained HTML file** that runs from `file://`.
 
 Run `npm run build:hosted` and `npm start`, then open [the local lab](http://127.0.0.1:5174). Node 20 or newer is required. `LAB_PORT` and `LAB_DATA_DIR` override the local port and the storage directory (`.bench-data` by default). This mode uses a same-origin API and a browser session cookie to restore a run after reload. The server stores a revision, the calibration configuration, and the deterministic event log per session. Reset starts a fresh experiment within the current session. The built-in file store is intended for a single server process.
 
+The laboratory opens on an experiment catalogue. The first three entries follow the NV9004 manual. Each uses the WR‑90 bench layout, equipment palette, rotary controls and CRO, with guided measurements, a tolerance-checked worksheet, and CSV export. The original WR‑90 cutoff bench remains a supplementary experiment. Hosted practicals keep separate event logs under `.bench-data/practicals`. Offline runs stay in memory until the page closes or reloads.
+
+| Practical | Student measurements |
+|---|---|
+| Reflex-klystron characteristics | Find the CW peak, tune the cavity wavemeter, measure electronic tuning range and sensitivity at the half-power points, and observe the live AM and FM signals. |
+| TE₁₀ frequency and wavelength | Measure frequency at the wavemeter dip, locate adjacent minima on the slotted line, and use waveguide dispersion to compare the two frequency measurements. |
+| Standing-wave ratio and reflection coefficient | Adjust the S-S tuner and measure low and medium SWR directly, then use the double-minimum method at high SWR. |
+
+The source procedure follows the NV9004 manual and IIT Roorkee’s Virtual Labs workflow. The cavity and meter calibration parameters are documented in the experiment configs. The SWR experiment uses a lossless slotted line and an illustrative tuner-depth calibration. [IIT Roorkee reflex-klystron experiment](https://github.com/virtual-labs/exp-reflex-klystron-iitr) · [IIT Roorkee microwave lab catalogue](https://me-iitr.vlabs.ac.in/List%20of%20experiments.html)
+
 The server uses the same `Session` and `solveBench()` engine as the offline release. It validates instrument actions and returns readings, observations, and report data. The beam-supply meter shows the calculated Child–Langmuir current, proportional to emitting area and beam voltage to the power of 3/2, and inversely proportional to the square of the gun gap. The two electron-gun dimensions are configurable simulation assumptions pending hardware calibration. `GET /api/config` exposes the configuration, `POST /api/session` starts or restores a session, and `POST /api/session/actions` applies an ordered batch against a session revision.
 
 ### CRO and student guidance
@@ -54,7 +64,8 @@ npm run ci             # typecheck + unit tests + Monte Carlo + build + offline 
 | `npm run build` | Vite single-file bundle |
 | `node tools/bundlecheck.mjs` | PKG-01…03: no external URL, no `<script src>`, ≤ 400 kB, no `localStorage` |
 | `node tools/filecheck.mjs` | PKG-04: opens from `file://` with all network blocked |
-| `node tools/uicheck.mjs` | UI-01…14: keyboard control, CRO, faults, accessibility, three viewports |
+| `node tools/uicheck.mjs` | Keyboard controls, CRO, connection faults, accessibility, and catalogue navigation |
+| `node tools/practicalcheck.mjs` | Complete the three practicals at 360 and 1280 px, including answer checks and CSV export. Set `LAB_CHECK_URL` to a running hosted lab to also test resuming a saved run. |
 | `npm run publish:vl -- <template-dir>` | Guarded copy into a `ph3-exp-template` checkout |
 
 **Requirements:** Node 20 or newer (Node 23 was used here). Chromium for the browser checks:

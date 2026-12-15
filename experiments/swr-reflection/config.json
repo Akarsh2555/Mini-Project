@@ -1,0 +1,35 @@
+{
+  "manual": "NV9004 Microwave Test Bench, experiment 3, pages 20–23",
+  "controls": [
+    { "id": "supplyOn", "component": "klystron", "label": "Beam supply", "min": 0, "max": 1, "step": 1, "initial": 1, "options": [{ "value": 0, "label": "Off" }, { "value": 1, "label": "On" }], "affects": ["current_A", "sourcePower_W"] },
+    { "id": "amOn", "component": "klystron", "label": "Klystron modulation", "min": 0, "max": 1, "step": 1, "initial": 1, "options": [{ "value": 0, "label": "Continuous wave" }, { "value": 1, "label": "1 kHz AM" }], "affects": ["acAmplitude_V", "dcLevel_V", "meterStatus"] },
+    { "id": "tunerDepth_mm", "component": "tuner", "label": "Tuner penetration", "unit": "mm", "min": 0, "max": 10, "step": 0.1, "initial": 0, "affects": ["probe_W", "tracePower_uW"] },
+    { "id": "meterPower", "component": "meter", "label": "SWR meter power", "min": 0, "max": 1, "step": 1, "initial": 1, "options": [{ "value": 0, "label": "Off" }, { "value": 1, "label": "On" }], "affects": ["meterStatus", "meterReading"] },
+    { "id": "meterRange_dB", "component": "meter", "label": "SWR meter sensitivity range", "unit": "dB", "min": 10, "max": 50, "step": 10, "initial": 30, "options": [{ "value": 10, "label": "10 dB" }, { "value": 20, "label": "20 dB" }, { "value": 30, "label": "30 dB" }, { "value": 40, "label": "40 dB" }, { "value": 50, "label": "50 dB" }], "affects": ["meterStatus", "meterReading"] },
+    { "id": "meterGain_dB", "component": "meter", "label": "SWR meter gain trim", "unit": "dB", "min": -20, "max": 20, "step": 0.1, "initial": 0, "affects": ["meterStatus", "meterReading"] },
+    { "id": "meterScale", "component": "meter", "label": "SWR meter display", "min": 0, "max": 1, "step": 1, "initial": 0, "options": [{ "value": 0, "label": "Relative power in dB" }, { "value": 1, "label": "Voltage standing-wave ratio" }], "affects": ["meterReading", "meterUnit"] },
+    { "id": "scanWindow", "component": "slotted", "label": "Plot view", "min": 0, "max": 1, "step": 1, "initial": 0, "options": [{ "value": 0, "label": "Full slotted line" }, { "value": 1, "label": "Around probe" }], "affects": ["traceX_mm", "tracePower_uW"] }
+  ],
+  "tuner": {
+    "susceptancePerMm": 0.6,
+    "provenance": "Teaching approximation for the S-S tuner as a normalized shunt susceptance. The depth scale is illustrative and has not been calibrated against hardware."
+  },
+  "meter": {
+    "unityGainRange_dB": 30,
+    "fullScale_V": 0.75,
+    "detectionFloor_V": 0.00025,
+    "provenance": "Placeholder SWR detector amplifier limits and range gain. Higher range settings increase gain. The NV9004 procedure uses the 1 kHz AM bench signal and adjusts range and gain before measuring a relative power change."
+  },
+  "line": {
+    "alpha_NpPerM": 0,
+    "provenance": "Ideal lossless slotted line for isolating termination mismatch and teaching the double-minimum formula."
+  },
+  "capture": {
+    "directExtremumTolerance_mm": 0.5,
+    "highMinimumTolerance_mm": 0.06,
+    "doublePowerTolerance_dB": 0.55,
+    "wavemeterMinimumDip_dB": 2,
+    "wavemeterMaximumResidualDip_dB": 0.12,
+    "provenance": "Virtual instrument capture tolerances. Doubling the calibrated power corresponds to 10 log10(2) dB."
+  }
+}
