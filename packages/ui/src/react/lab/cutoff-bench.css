@@ -1,0 +1,27 @@
+.cutoff-run-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  margin-bottom: 12px;
+}
+.cutoff-lab > h1 { margin-bottom: 8px; }
+
+.cutoff-answer-field { display: contents; }
+.cutoff-flange-list { margin-top: 10px; }
+.cutoff-flange-list summary { cursor: pointer; }
+.cutoff-flange-list ul { padding-left: 18px; }
+.cutoff-flange-list li { margin-bottom: 6px; }
+.cutoff-flange-list button { margin: 4px; }
+.cutoff-lab .calibration-readouts { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.cutoff-lab .port:disabled, .cutoff-lab .item-x:disabled { cursor: default; }
+.cutoff-lab .cutoff-control-exact { width: min(100%, 8ch); min-height: 30px; text-align: center; }
+.cutoff-print-heading { display: none; }
+
+@media print {
+  .cutoff-lab .lower, .cutoff-lab .lower * { visibility: visible; }
+  .cutoff-lab .lower { display: block; position: absolute; inset: 0; margin: 0; padding: 18mm; }
+  .cutoff-lab .lower button, .cutoff-lab .lower form { display: none; }
+  .cutoff-lab .lower .panel { box-shadow: none; break-inside: avoid; margin-bottom: 12px; }
+  .cutoff-print-heading { display: block; }
+}

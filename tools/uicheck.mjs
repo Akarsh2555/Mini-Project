@@ -15,7 +15,7 @@ import { openExperiment } from './browser-experiment.mjs';
 
 const FILE = resolve('dist/simulation/index.html');
 if (!existsSync(FILE)) {
-  console.error('BLOCKED: dist/simulation/index.html not found - run `npm run build` first');
+  console.error('BLOCKED: dist/simulation/index.html not found - run `npm run build:offline` first');
   process.exit(2);
 }
 const URL_ = pathToFileURL(FILE).href;

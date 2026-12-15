@@ -29,7 +29,8 @@ export interface KnobHandle {
 
 const decimals = (step: number): number => Math.max(0, Math.ceil(-Math.log10(step)));
 
-export function mountKnob(host: HTMLElement, spec: KnobSpec, onChange: (v: number) => void): KnobHandle {
+export function mountKnob(host: HTMLElement, spec: KnobSpec, onChange: (v: number) => void, signal?: AbortSignal): KnobHandle {
+  const events = signal ? { signal } : undefined;
   const dp = decimals(spec.step);
   const turns = spec.turns ?? 1;
   let value = spec.value;
@@ -74,7 +75,7 @@ export function mountKnob(host: HTMLElement, spec: KnobSpec, onChange: (v: numbe
     else if (k === 'End') commit(spec.max);
     else return;
     e.preventDefault();
-  });
+  }, events);
 
   // Pointer: rotate about the centre; unwrap the angle so multi-turn knobs keep counting.
   let lastAngle = 0;
@@ -90,7 +91,7 @@ export function mountKnob(host: HTMLElement, spec: KnobSpec, onChange: (v: numbe
     lastX = e.clientX;
     acc = value;
     host.focus();
-  });
+  }, events);
   host.addEventListener('pointermove', (e: PointerEvent) => {
     if (!host.hasPointerCapture(e.pointerId)) return;
     if (spec.linear) {
@@ -106,10 +107,10 @@ export function mountKnob(host: HTMLElement, spec: KnobSpec, onChange: (v: numbe
     if (d < -Math.PI) d += 2 * Math.PI;
     acc = limit(acc + (d / (2 * Math.PI)) * ((spec.max - spec.min) / turns) * (e.shiftKey ? 0.1 : 1));
     commit(acc);
-  });
+  }, events);
   host.addEventListener('pointerup', (e: PointerEvent) => {
     if (host.hasPointerCapture(e.pointerId)) host.releasePointerCapture(e.pointerId);
-  });
+  }, events);
 
   return {
     set(v: number) {

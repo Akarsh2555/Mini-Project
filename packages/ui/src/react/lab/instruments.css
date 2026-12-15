@@ -1,0 +1,18 @@
+.react-knob {
+  touch-action: none;
+  user-select: none;
+}
+
+.react-knob-face {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, var(--accent-light), var(--accent) 60%, #113f8c 100%);
+  box-shadow: 0 2px 4px #0005;
+  cursor: grab;
+}
+
+.react-knob-face circle { fill: none; stroke: #0d3c86; stroke-width: 3; }
+.react-knob-face path { fill: none; stroke: #d5e4ff; stroke-width: 4; stroke-linecap: round; }
+.react-knob:active .react-knob-face { cursor: grabbing; }
+.react-knob[aria-disabled="true"] .react-knob-face { cursor: default; opacity: .65; }

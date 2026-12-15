@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 
 const src = resolve('dist/simulation/index.html');
 if (!existsSync(src)) {
-  console.error('BLOCKED: run `npm run build` first');
+  console.error('BLOCKED: run `npm run build:offline` first');
   process.exit(2);
 }
 const html = readFileSync(src, 'utf8');

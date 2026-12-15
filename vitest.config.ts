@@ -10,5 +10,5 @@ export default defineConfig({
       '@lab/db': resolve(__dirname, 'packages/db/src/index.ts'),
     },
   },
-  test: { globals: true, environment: 'node', include: ['packages/**/*.test.ts'] },
+  test: { globals: true, environment: 'node', include: ['packages/**/*.test.{ts,tsx}'] },
 });

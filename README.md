@@ -15,15 +15,15 @@ self-contained HTML file** that runs from `file://`.
 
 ### PostgreSQL API
 
-The full-stack pivot adds the Phase 1 API alongside the existing bench. The React client will use this API in the next phase. The current browser bench still uses the legacy hosted or offline build below.
+The hosted React lab uses the PostgreSQL API for accounts, saved runs, and grading. The Virtual Labs single-file build is available separately.
 
 Create a PostgreSQL database, copy `.env.example` to `.env`, then set `DATABASE_URL` and `SESSION_SECRET`. Set a random secret for production. A suitable value can be generated with `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`.
 
 ```bash
 npm ci
 npm run db:migrate
-npm run build:api
-npm run start:api
+npm run build:hosted
+npm start
 ```
 
 Use `npm run dev:api` for an API server that reloads on edits. The default address is `http://127.0.0.1:5174`. `/healthz` checks the process, `/readyz` checks PostgreSQL connectivity, and `/api/v1/openapi.json` documents the API. For local development with a separate frontend origin, set `CORS_ORIGIN` to that exact origin and send cookies with requests. Mutations require `X-Lab-CSRF: 1`. Registration creates student accounts with passwords of 12–256 characters. Sessions slide for seven days. Login and registration share process-local limiters of 10 requests per minute per IP and per normalized email. Action batches are limited to 120 requests per minute per user.
@@ -48,11 +48,11 @@ Legacy files have no account identity. Create an owner map with a `files` object
 
 The opt-in PostgreSQL verification suite runs with `LAB_TEST_DATABASE_URL` set and `npm run test:postgres`. Use a test database account with permission to create an isolated schema. The suite exercises migration up/down and uses a unique schema for each run. `npm test` does not connect to PostgreSQL.
 
-### Server-backed bench
+### Hosted React bench
 
-Run `npm run build:hosted` and `npm start`, then open [the local lab](http://127.0.0.1:5174). Node 20 or newer is required. `LAB_PORT` and `LAB_DATA_DIR` override the local port and the storage directory (`.bench-data` by default). This mode uses a same-origin API and a browser session cookie to restore a run after reload. The server stores a revision, the calibration configuration, and the deterministic event log per session. Reset starts a fresh experiment within the current session. The built-in file store is intended for a single server process.
+Open the local lab after running the commands above. For UI development, run `npm run dev:api` and `npm run dev` in separate terminals, then open the Vite address. Vite proxies `/api` to the local API port. Set `LAB_API_TARGET` to override the target. Node 20 or newer is required. [Open the local lab](http://127.0.0.1:5174)
 
-The laboratory opens on an experiment catalogue. The first three entries follow the NV9004 manual. Each uses the WR‑90 bench layout, equipment palette, rotary controls and CRO, with guided measurements, a tolerance-checked worksheet, and CSV export. The original WR‑90 cutoff bench remains a supplementary experiment. Hosted practicals keep separate event logs under `.bench-data/practicals`. Offline runs stay in memory until the page closes or reloads.
+After sign-in, the catalogue lists the four experiments. Each uses the WR‑90 bench layout, equipment palette, rotary controls and CRO, with guided measurements, a tolerance-checked worksheet, and CSV export. Hosted runs reopen at their own URL and persist in PostgreSQL. A reset archives the current run and opens a new one. Offline runs stay in memory until the page closes or reloads.
 
 | Practical | Student measurements |
 |---|---|
@@ -62,7 +62,9 @@ The laboratory opens on an experiment catalogue. The first three entries follow 
 
 The source procedure follows the NV9004 manual and IIT Roorkee’s Virtual Labs workflow. The cavity and meter calibration parameters are documented in the experiment configs. The SWR experiment uses a lossless slotted line and an illustrative tuner-depth calibration. [IIT Roorkee reflex-klystron experiment](https://github.com/virtual-labs/exp-reflex-klystron-iitr) · [IIT Roorkee microwave lab catalogue](https://me-iitr.vlabs.ac.in/List%20of%20experiments.html)
 
-The server uses the same `Session` and `solveBench()` engine as the offline release. It validates instrument actions and returns readings, observations, and report data. The beam-supply meter shows the calculated Child–Langmuir current, proportional to emitting area and beam voltage to the power of 3/2, and inversely proportional to the square of the gun gap. The two electron-gun dimensions are configurable simulation assumptions pending hardware calibration. `GET /api/config` exposes the configuration, `POST /api/session` starts or restores a session, and `POST /api/session/actions` applies an ordered batch against a session revision.
+The browser and server use the same simulation engine as the offline release. A drag previews readings locally and saves on release. Server-accepted events restore the bench after reload. The beam-supply meter shows the calculated Child–Langmuir current. The two electron-gun dimensions are simulation assumptions pending hardware calibration.
+
+For the original file-backed hosted compatibility build, run `npm run build:legacy-hosted` followed by `npm run start:legacy`. Its port and data directory are controlled by `LAB_PORT` and `LAB_DATA_DIR`.
 
 ### CRO and student guidance
 
@@ -79,8 +81,8 @@ The [Virtual School Oscilloscope](https://github.com/greencushion/virtual-oscill
 
 ```bash
 npm install
-npm run dev            # live dev server at http://localhost:5173
-npm run build          # -> dist/simulation/index.html (one offline file)
+npm run dev:offline    # offline preview served by Vite
+npm run build:offline  # -> dist/simulation/index.html (one offline file)
 ```
 
 Then open `dist/simulation/index.html` in any browser — no server required.
@@ -96,7 +98,7 @@ npm run ci             # typecheck + unit tests + Monte Carlo + build + offline 
 | `npm run typecheck` | `tsc` strict, no emit |
 | `npm test` | Vitest: CORE-01…24 and ENG-01…32 |
 | `npm run mc` | MC-01…06, 300 virtual students per scenario; fails if the recommended procedure passes < 99 % |
-| `npm run build` | Vite single-file bundle |
+| `npm run build:offline` | Vite single-file bundle |
 | `node tools/bundlecheck.mjs` | PKG-01…03: no external URL, no `<script src>`, ≤ 400 kB, no `localStorage` |
 | `node tools/filecheck.mjs` | PKG-04: opens from `file://` with all network blocked |
 | `node tools/uicheck.mjs` | Keyboard controls, CRO, connection faults, accessibility, and catalogue navigation |

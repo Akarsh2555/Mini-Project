@@ -1,0 +1,57 @@
+import type { QueryClient } from '@tanstack/react-query';
+import { createBrowserRouter, type RouteObject } from 'react-router-dom';
+import { ApiRequestError } from '../sync/http';
+import { catalogueQuery, experimentQuery } from './api';
+import { AuthPage } from './AuthPage';
+import { ExperimentCatalogue, ExperimentOverview } from './Experiments';
+import { requireUser } from './navigation';
+import { AppShell, NotFound, RouteError } from './Shell';
+import './app.css';
+
+export function createLabRoutes(queryClient: QueryClient): RouteObject[] {
+  return [
+    { path: '/login', element: <AuthPage key="login" mode="login" /> },
+    { path: '/register', element: <AuthPage key="register" mode="register" /> },
+    {
+      id: 'protected',
+      loader: ({ request }) => requireUser(queryClient, request),
+      element: <AppShell />,
+      errorElement: <RouteError />,
+      children: [
+        {
+          index: true,
+          loader: async ({ request }) => {
+            await requireUser(queryClient, request);
+            return queryClient.fetchQuery(catalogueQuery);
+          },
+          element: <ExperimentCatalogue />,
+        },
+        {
+          path: '/experiments/:experimentId',
+          loader: async ({ request, params }) => {
+            await requireUser(queryClient, request);
+            try {
+              return await queryClient.fetchQuery(experimentQuery(params.experimentId ?? ''));
+            } catch (error) {
+              if (error instanceof ApiRequestError && [400, 404].includes(error.status)) {
+                throw new Response('Experiment was not found.', { status: 404 });
+              }
+              throw error;
+            }
+          },
+          element: <ExperimentOverview />,
+        },
+        {
+          path: '/experiments/:experimentId/lab/:runId',
+          loader: ({ request }) => requireUser(queryClient, request),
+          lazy: async () => ({ Component: (await import('../lab/LabPage')).default }),
+        },
+      ],
+    },
+    { path: '*', element: <NotFound /> },
+  ];
+}
+
+export function createLabRouter(queryClient: QueryClient) {
+  return createBrowserRouter(createLabRoutes(queryClient));
+}

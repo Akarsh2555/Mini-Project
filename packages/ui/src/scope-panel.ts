@@ -55,9 +55,10 @@ export function scopeMarkup(prefix: string): string {
 </section>`;
 }
 
-export function mountScope(root: HTMLElement, sample: () => ScopeSignal, frameTime: (ms: number) => void): () => void {
+export function mountScope(root: HTMLElement, sample: () => ScopeSignal, frameTime: (ms: number) => void, lifetime?: AbortSignal): () => void {
   const display = root.querySelector<HTMLCanvasElement>('[data-role="cro"]');
   if (!display) return () => {};
+  const events = lifetime ? { signal: lifetime } : undefined;
   const canvas = display;
   const input = (role: string) => root.querySelector<HTMLInputElement | HTMLSelectElement>(`[data-role="scope-${role}"]`);
   const num = (role: string, fallback: number) => Number(input(role)?.value || fallback);
@@ -69,7 +70,7 @@ export function mountScope(root: HTMLElement, sample: () => ScopeSignal, frameTi
   let held = false;
   let frame: ScopeFrame | undefined;
   let single: 'ready' | 'armed' | 'captured' = 'ready';
-  let scheduled = false;
+  let scheduled: number | undefined;
   let warm = 0;
   const faceDials = [
     { face: 'gain', setting: 'vdiv', label: 'CRO volts per division' },
@@ -84,7 +85,7 @@ export function mountScope(root: HTMLElement, sample: () => ScopeSignal, frameTi
       select.selectedIndex = index;
       select.dispatchEvent(new Event('change', { bubbles: true }));
       dirty();
-    });
+    }, lifetime);
     return [{ host, select, dial }];
   });
 
@@ -163,28 +164,32 @@ export function mountScope(root: HTMLElement, sample: () => ScopeSignal, frameTi
   }
 
   function dirty(): void {
-    if (scheduled) return;
-    scheduled = true;
-    requestAnimationFrame(() => {
-      scheduled = false;
+    if (scheduled !== undefined || lifetime?.aborted) return;
+    scheduled = requestAnimationFrame(() => {
+      scheduled = undefined;
       refresh();
       if (++warm < 5) dirty();
     });
   }
 
-  root.querySelector('.scope-controls')?.addEventListener('input', dirty);
-  new ResizeObserver(dirty).observe(canvas);
+  root.querySelector('.scope-controls')?.addEventListener('input', dirty, events);
+  const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(dirty);
+  observer?.observe(canvas);
+  lifetime?.addEventListener('abort', () => {
+    observer?.disconnect();
+    if (scheduled !== undefined) cancelAnimationFrame(scheduled);
+  }, { once: true });
   input('vdiv')?.addEventListener('change', () => {
     const autorange = input('auto-range');
     if (autorange instanceof HTMLInputElement) autorange.checked = false;
     dirty();
-  });
-  input('trigger')?.addEventListener('change', () => { held = false; single = 'ready'; dirty(); });
+  }, events);
+  input('trigger')?.addEventListener('change', () => { held = false; single = 'ready'; dirty(); }, events);
   run?.addEventListener('click', () => {
     if (settings().trigger === 'single') single = 'armed';
     else held = !held;
     dirty();
-  });
+  }, events);
   root.querySelector('[data-action="scope-autoset"]')?.addEventListener('click', () => {
     const s = settings();
     selectGain(sample(), s.coupling);
@@ -201,7 +206,7 @@ export function mountScope(root: HTMLElement, sample: () => ScopeSignal, frameTi
     if (x) x.value = '0';
     if (y) y.value = '0';
     dirty();
-  });
+  }, events);
   root.querySelector('[data-action="scope-save"]')?.addEventListener('click', () => {
     refresh();
     const heading = 30;
@@ -240,7 +245,7 @@ export function mountScope(root: HTMLElement, sample: () => ScopeSignal, frameTi
     link.download = 'bench-cro.png';
     link.href = shot.toDataURL('image/png');
     link.click();
-  });
+  }, events);
   dirty();
   return dirty;
 }

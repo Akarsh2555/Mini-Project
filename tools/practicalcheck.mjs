@@ -8,7 +8,7 @@ import { openExperiment } from './browser-experiment.mjs';
 
 const bundle = resolve('dist/simulation/index.html');
 const hosted = process.env.LAB_CHECK_URL ? new URL(process.env.LAB_CHECK_URL) : undefined;
-if (!hosted) assert.ok(existsSync(bundle), 'Run npm run build before the practical browser checks.');
+if (!hosted) assert.ok(existsSync(bundle), 'Run npm run build:offline before the practical browser checks.');
 
 // These independent fixtures agree with the engine tests for the same seeded instrument settings.
 const practicals = [

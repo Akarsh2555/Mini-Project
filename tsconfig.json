@@ -5,6 +5,7 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "strict": true,
+    "jsx": "react-jsx",
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,
     "noImplicitOverride": true,
@@ -24,5 +25,5 @@
       "@lab/db": ["packages/db/src/index.ts"]
     }
   },
-  "include": ["packages/**/*.ts", "tools/**/*.ts", "vite*.config.ts", "vitest*.config.ts"]
+  "include": ["packages/**/*.ts", "packages/**/*.tsx", "tools/**/*.ts", "vite*.config.ts", "vitest*.config.ts"]
 }

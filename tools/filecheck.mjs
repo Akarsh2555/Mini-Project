@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { openExperiment } from './browser-experiment.mjs';
 
 const file = resolve('dist/simulation/index.html');
-if (!existsSync(file)) { console.error('BLOCKED: run `npm run build` first'); process.exit(2); }
+if (!existsSync(file)) { console.error('BLOCKED: run `npm run build:offline` first'); process.exit(2); }
 
 const browser = await chromium.launch();
 const ctx = await browser.newContext();

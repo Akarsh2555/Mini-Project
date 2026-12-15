@@ -1,0 +1,28 @@
+.react-lab { min-width: 0; }
+.react-lab-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  align-items: center;
+  padding: 8px max(12px, 2vw);
+  background: #fafcfb;
+  color: #164d43;
+  border-bottom: 1px solid #cedbd8;
+  font-size: .875rem;
+}
+.react-lab-toolbar a { color: inherit; text-underline-offset: .15em; }
+.react-lab-toolbar code { color: #294f48; overflow-wrap: anywhere; }
+.react-lab-grade { margin-inline-start: auto; display: flex; flex-wrap: wrap; gap: 6px; }
+.react-lab-grade-gold, .react-lab-grade-pass { color: #185f42; }
+.react-lab-grade-fail { color: #922720; }
+.react-lab-sync { margin: 0; color: #263e38; }
+.react-lab-sync:not(:empty), .react-lab-notice {
+  margin: 8px max(12px, 2vw);
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: #e7f2ed;
+}
+.react-lab-sync[data-sync-status="conflict"], .react-lab-sync[data-sync-status="error"] { color: #5f2915; background: #fbede2; }
+@media (max-width: 540px) {
+  .react-lab-grade { flex: 0 0 100%; margin-inline-start: 0; }
+}

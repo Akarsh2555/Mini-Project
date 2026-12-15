@@ -10,7 +10,7 @@ if (!target) {
   process.exit(2);
 }
 if (!existsSync(src)) {
-  console.error('run `npm run build` first');
+  console.error('run `npm run build:offline` first');
   process.exit(2);
 }
 
