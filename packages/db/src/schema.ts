@@ -7,7 +7,7 @@ import type { GradeResult, RunConfigSnapshot, RunEvent, RunSnapshotResponse, Run
 
 export const roleEnum = pgEnum('lab_role', ['student', 'instructor', 'admin']);
 export const gradeEnum = pgEnum('lab_grade', ['gold', 'pass', 'fail']);
-export const experimentEnum = pgEnum('lab_experiment', ['cutoff-frequency', 'klystron-tuning', 'waveguide-measurement', 'swr-reflection']);
+export const experimentEnum = pgEnum('lab_experiment', ['cutoff-frequency', 'klystron-tuning', 'waveguide-measurement', 'swr-reflection', 'smith-impedance']);
 export const runStatusEnum = pgEnum('lab_run_status', ['active', 'submitted', 'archived']);
 export const profileEnum = pgEnum('lab_noise_profile', ['ideal', 'realistic']);
 

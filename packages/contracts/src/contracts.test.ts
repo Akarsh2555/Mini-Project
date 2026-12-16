@@ -12,7 +12,7 @@ const record = (key: string): RunAction => ({ type: 'record', key });
 
 it('catalogues all experiments with real engine controls and calibration metadata', () => {
   const catalogue = listExperiments();
-  expect(catalogue.map(({ id }) => id)).toEqual(['klystron-tuning', 'waveguide-measurement', 'swr-reflection', 'cutoff-frequency']);
+  expect(catalogue.map(({ id }) => id)).toEqual(['klystron-tuning', 'waveguide-measurement', 'swr-reflection', 'smith-impedance', 'cutoff-frequency']);
   for (const { id, controls } of catalogue) {
     expect(controls.length).toBeGreaterThan(5);
     const details = getExperiment(id);

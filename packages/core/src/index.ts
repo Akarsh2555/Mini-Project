@@ -4,6 +4,7 @@ export * from './waveguide';
 export * from './klystron';
 export * from './wavemeter';
 export * from './slottedline';
+export * from './impedance';
 export * from './detector';
 export * from './passives';
 export * from './chain';

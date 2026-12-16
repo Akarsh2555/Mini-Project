@@ -1,4 +1,4 @@
 {
   "format": 1,
-  "migrations": ["0001_lab"]
+  "migrations": ["0001_lab", "0002_smith_impedance"]
 }

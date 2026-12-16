@@ -1,8 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { measuredSmithPoint } from '../../smith-chart';
 import { labPath } from '../app/api';
 import { formatPracticalReading, practicalPresentations } from '../lab/practical-view';
+import { SmithChart } from '../lab/SmithChart';
 import { ApiRequestError, apiRequest } from '../sync/http';
 import { ReportPlot } from './ReportPlot';
 import {
@@ -99,6 +101,7 @@ function PracticalSections({ report }: { report: PracticalReport }) {
   const captures = new Map(presentation.stages.flatMap((stage) => stage.records?.map((record) =>
     [record.key, { title: record.label.replace(/^Record |^Confirm /, ''), fields: stage.readings ?? [] }] as const) ?? []));
   const fields = presentation.results ?? [];
+  const smithPoint = header.experimentId === 'smith-impedance' ? measuredSmithPoint(calculations) : null;
   const calculated = fields.flatMap((field) => {
     const value = formatPracticalReading(calculations, field);
     return value === undefined ? [] : [[field.label, value]];
@@ -107,6 +110,7 @@ function PracticalSections({ report }: { report: PracticalReport }) {
     <section className="report-section" aria-labelledby="report-calculations">
       <h2 id="report-calculations">Calculated values</h2>
       <DataTable label="Results by quantity" columns={['Quantity', 'Value']} rows={calculated} />
+      {smithPoint && <SmithChart interactive={false} measured={smithPoint} />}
     </section>
     <section className="report-section" aria-labelledby="report-observations">
       <h2 id="report-observations">Recorded observations</h2>

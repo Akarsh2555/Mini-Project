@@ -1,6 +1,6 @@
 import { answerControl, benchState, checkRecord, practicalBench, setupChanged, type PracticalBenchState, type PracticalCheck } from './practical-bench';
 
-export type PracticalId = 'klystron-tuning' | 'waveguide-measurement' | 'swr-reflection';
+export type PracticalId = 'klystron-tuning' | 'waveguide-measurement' | 'swr-reflection' | 'smith-impedance';
 export type PracticalValues = Readonly<Record<string, number>>;
 export type PracticalReadings = Readonly<Record<string, number | readonly number[] | boolean | string | null>>;
 

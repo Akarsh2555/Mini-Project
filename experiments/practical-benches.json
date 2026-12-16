@@ -27,5 +27,17 @@
       { "key": "lowReflection", "relative": 0.03, "absolute": 0.015 },
       { "key": "doubleSwr", "relative": 0.03, "absolute": 0.3 }
     ]
+  },
+  "smith-impedance": {
+    "through": ["klystron", "isolator", "wavemeter", "attenuator", "slotted", "tuner"],
+    "branches": [["slotted", "detector"], ["detector", "meter"]],
+    "powerOff": { "beamV": 0 },
+    "answers": [
+      { "key": "swr", "relative": 0.025, "absolute": 0.03 },
+      { "key": "lambdaG_mm", "relative": 0.015, "absolute": 0.2 },
+      { "key": "shift_mm", "relative": 0, "absolute": 0.2 },
+      { "key": "normalizedResistance", "relative": 0.03, "absolute": 0.02 },
+      { "key": "normalizedReactance", "relative": 0.03, "absolute": 0.02 }
+    ]
   }
 }

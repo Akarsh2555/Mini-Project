@@ -73,15 +73,21 @@ async function login(email: string, role: 'admin' | 'instructor') {
   return { cookie: cookieOf(response), id: existing.id };
 }
 
-it('applies, reverses and reapplies the committed migration in an isolated PostgreSQL schema', async () => {
+it('applies, reverses and reapplies the committed migrations in an isolated PostgreSQL schema', async () => {
   const table = async () => (await db().execute<{ present: boolean }>(sql`SELECT to_regclass('lab_run_events') IS NOT NULL AS present`)).rows[0]?.present;
+  const experimentLabels = async () => (await db().execute<{ label: string }>(sql`SELECT unnest(enum_range(NULL::lab_experiment))::text AS label`)).rows.map(({ label }) => label);
   expect(await table()).toBe(true);
+  expect(await experimentLabels()).toContain('smith-impedance');
   await migrate(db(), 'up');
+  expect(await migrate(db(), 'down')).toEqual(['0002_smith_impedance']);
+  expect(await experimentLabels()).not.toContain('smith-impedance');
+  expect(await table()).toBe(true);
   await migrate(db(), 'down');
   expect(await table()).toBe(false);
   await migrate(db(), 'down');
   await migrate(db(), 'up');
   expect(await table()).toBe(true);
+  expect(await experimentLabels()).toContain('smith-impedance');
   expect((await app.inject({ url: '/readyz' })).statusCode).toBe(200);
 });
 

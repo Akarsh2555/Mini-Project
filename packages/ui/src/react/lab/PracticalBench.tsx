@@ -4,9 +4,11 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import type { PracticalReadout } from '../../practical-panel';
 import { drawPracticalPlot, type PracticalPlot } from '../../practical-plot';
 import { instrumentNames } from '../../practical-bench-view';
+import { measuredSmithPoint } from '../../smith-chart';
 import { Knob } from './Instruments';
 import { PracticalDeviceImage, PracticalPalette, PracticalScene, usePracticalWiring } from './practical-scene';
 import { formatPracticalReading, practicalLiveFields, practicalPresentations } from './practical-view';
+import { SmithChart } from './SmithChart';
 
 interface PreviewStore {
   get: () => RunView;
@@ -157,10 +159,12 @@ export function PracticalBench({ config, view, commit, preview, clearPreview, su
   const captures = new Map(steps.flatMap((item) => (item.records ?? []).map((record) => [record.key, { ...record, readings: item.readings ?? [] }] as const)));
   const captureName = (key: string) => (captures.get(key)?.label ?? key).replace(/^Record\s+/i, '');
   const checked = Boolean(view.checks?.length);
+  const verified = checked && view.checks?.every(({ passed }) => passed);
   const answerKeys = new Set(config.config.bench.answers.map(({ key }) => key));
   const answerFields = (presentation.results ?? []).filter(({ key }) => answerKeys.has(key));
   const displayedResults = (presentation.results ?? []).filter((result) =>
-    (!answerKeys.has(result.key) || checked) && formatPracticalReading(view.results, result) !== undefined);
+    (!result.afterCheck || verified) && (!answerKeys.has(result.key) || checked) &&
+    formatPracticalReading(view.results, result) !== undefined);
   const showWorksheet = stageIndex === steps.length - 1 && steps.every(complete) && answerFields.length > 0 &&
     answerFields.every(({ key }) => typeof view.results[key] === 'number');
   const answerSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -229,6 +233,7 @@ export function PracticalBench({ config, view, commit, preview, clearPreview, su
           </dl>}
           {step.plot && <figure className="practical-plot"><canvas data-practical="plot" role="img" aria-label={`${step.plot.yLabel} versus ${step.plot.xLabel}`} />
             <figcaption>{step.plot.xLabel} (horizontal) · {step.plot.yLabel} (vertical)</figcaption></figure>}
+          {step.smithChart && <SmithChart interactive={!readOnly} measured={verified ? measuredSmithPoint(view.results) : null} />}
           <div className="practical-actions">
             {(step.records ?? []).map(({ key, label }) => <button key={key} data-record={key}
               disabled={readOnly || pending || !view.bench?.ready} onClick={() => commit([{ type: 'record', key }])}>
@@ -263,10 +268,10 @@ export function PracticalBench({ config, view, commit, preview, clearPreview, su
         <h2>Calculation worksheet</h2>
         <form data-practical="answer-form" onSubmit={answerSubmit}>
           <div className="practical-answers">
-            {answerFields.map(({ key, label, unit, scale = 1 }) => {
+            {answerFields.map(({ key, label, unit, scale = 1, signed }) => {
               const saved = view.values[answerControl(key)];
               return <label className="practical-control" key={key}>{label}{unit ? ` (${unit})` : ''}
-                <input type="number" required min="0" step="any" name={key} data-answer={key}
+                <input type="number" required min={signed ? undefined : 0} step="any" name={key} data-answer={key}
                   defaultValue={saved === undefined ? '' : saved * scale} disabled={readOnly} />
               </label>;
             })}

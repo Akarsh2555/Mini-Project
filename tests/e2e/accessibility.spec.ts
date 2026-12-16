@@ -45,6 +45,7 @@ test('public, student and instructor pages have no serious or critical axe viola
       { id: 'klystron-tuning', heading: /reflex klystron/i },
       { id: 'waveguide-measurement', heading: /frequency and wavelength/i },
       { id: 'swr-reflection', heading: /standing.wave ratio/i },
+      { id: 'smith-impedance', heading: /unknown impedance/i },
     ];
     for (const { id, heading } of practicals) {
       await audit(student, `/experiments/${id}`, heading);

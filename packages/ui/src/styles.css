@@ -1128,6 +1128,33 @@ details.drawer[open] > summary::before {
 .practical-plot { margin: 10px 0; background: #f2f8f2; border: 1px solid #aabeb0; border-radius: 5px; }
 .practical-plot canvas { display: block; width: 100%; height: clamp(142px, 24vw, 235px); }
 .practical-plot figcaption { font-size: .75rem; padding: 4px 8px 6px; color: #345346; }
+.smith-chart {
+  margin: 12px 0;
+  padding: 10px;
+  border: 1px solid #aabeb0;
+  border-radius: 5px;
+  background: #f2f8f2;
+  color: #153e2e;
+}
+.practical-workbench:has(.smith-chart) .scope-dock { position: static; }
+.smith-chart figcaption { font-weight: 700; }
+.smith-chart svg { display: block; width: 100%; max-width: 390px; height: auto; margin-inline: auto; }
+.smith-inputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.smith-inputs label { display: grid; gap: 4px; min-width: 0; }
+.smith-inputs input { min-width: 0; width: 100%; }
+.smith-outline, .smith-grid { fill: none; stroke: #476357; }
+.smith-grid { stroke-width: .7; }
+.smith-labels { fill: #153e2e; stroke: #f2f8f2; stroke-width: 2.5; paint-order: stroke; text-anchor: middle; font-size: 10px; }
+.smith-marker { stroke: #92252d; fill: none; stroke-width: 1.6; }
+.smith-marker [data-smith-radius] { stroke-dasharray: 4 3; }
+.smith-marker [data-smith-point] { fill: #92252d; stroke: #f2f8f2; }
+.smith-reference { fill: none; stroke: #17496d; stroke-width: 2; }
+.smith-chart [data-smith-status] { margin: 6px 0 0; font-size: .85rem; overflow-wrap: anywhere; }
 .practical-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .practical-actions h2 { flex: 1 1 auto; }
 .practical-actions button { padding: 5px 10px; min-height: 35px; font-size: .85rem; }

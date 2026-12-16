@@ -3,11 +3,13 @@ import type { ScopeSignal } from '../../cro';
 import type { PracticalPresentation, PracticalReadout } from '../../practical-panel';
 import { klystronTuningPresentation } from '../../practicals/klystron-tuning';
 import { swrReflectionPresentation } from '../../practicals/swr-reflection';
+import { smithImpedancePresentation } from '../../practicals/smith-impedance';
 import { waveguideMeasurementPresentation } from '../../practicals/waveguide-measurement';
 
 export const practicalPresentations: Record<PracticalId, PracticalPresentation> = {
   'klystron-tuning': klystronTuningPresentation,
   'swr-reflection': swrReflectionPresentation,
+  'smith-impedance': smithImpedancePresentation,
   'waveguide-measurement': waveguideMeasurementPresentation,
 };
 

@@ -1,4 +1,4 @@
-import { C0, WR90, TWO_PI } from './constants';
+import { C0, EPSILON_0_F_per_m, WR90, TWO_PI } from './constants';
 
 /** Dominant-mode (TE10) dispersion of a rectangular waveguide. Pozar ch. 3. */
 export interface CutoffEstimate {
@@ -45,6 +45,13 @@ export class WaveguideDispersion {
 
   beta_radPerM(f_Hz: number): number {
     return TWO_PI / this.lambdaG_m(f_Hz);
+  }
+
+  /** Air-filled TE10 transverse E/H ratio, Z_TE = η₀ k₀/β = η₀ λg/λ₀ (Pozar ch. 3). */
+  te10WaveImpedance_ohm(f_Hz: number): number | null {
+    if (!Number.isFinite(f_Hz) || f_Hz <= this.fc_Hz) return null;
+    const eta0_ohm = 1 / (C0 * EPSILON_0_F_per_m);
+    return eta0_ohm * this.lambdaG_m(f_Hz) / this.lambda0_m(f_Hz);
   }
 
   /** Below cutoff the field decays: alpha = 2 pi sqrt((1/lc)^2 - (1/l0)^2). */

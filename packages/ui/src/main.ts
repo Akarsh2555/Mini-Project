@@ -31,6 +31,7 @@ import { mountPractical } from './practical-panel';
 import { klystronTuningPresentation } from './practicals/klystron-tuning';
 import { waveguideMeasurementPresentation } from './practicals/waveguide-measurement';
 import { swrReflectionPresentation } from './practicals/swr-reflection';
+import { smithImpedancePresentation } from './practicals/smith-impedance';
 import { mountKnob, type KnobHandle } from './knob';
 import { mountScope, scopeMarkup } from './scope-panel';
 import { benchBackdrop } from './bench-art';
@@ -1177,7 +1178,7 @@ class Lab {
 const mount = document.getElementById('app');
 if (mount) {
   const seed = initialSeed();
-  const entries = [klystronTuningPresentation, waveguideMeasurementPresentation, swrReflectionPresentation].map((presentation) => ({
+  const entries = [klystronTuningPresentation, waveguideMeasurementPresentation, swrReflectionPresentation, smithImpedancePresentation].map((presentation) => ({
     ...presentation,
     async mount(panel: HTMLElement) {
       const model = practicalModels.get(presentation.id);

@@ -503,6 +503,7 @@ async function bringUp(page) {
     { id: 'klystron-tuning', beam: 'beam', repeller: 'repeller', supply: 'power', detector: 'detector_mV', observation: 'cw-peak' },
     { id: 'waveguide-measurement', beam: 'beamV', repeller: 'repellerV', supply: 'supplyOn', modulation: 'amOn', detector: 'acAmplitude_V', observation: 'source' },
     { id: 'swr-reflection', beam: 'beamV', repeller: 'repellerV', supply: 'supplyOn', detector: 'detectorV_V', observation: 'source' },
+    { id: 'smith-impedance', beam: 'beamV', repeller: 'repellerV', supply: 'supplyOn', detector: 'detectorV_V', observation: 'source' },
   ];
   // Keep a missing bench control from consuming Playwright's long default timeout for each case.
   page.setDefaultTimeout(5000);

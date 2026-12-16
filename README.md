@@ -62,15 +62,18 @@ Legacy files have no account identity. Create an owner map with a `files` object
 
 ### Hosted React bench
 
-After sign-in, the catalogue lists the four experiments. Each uses the WR‑90 bench layout, equipment palette, rotary controls and CRO, with guided measurements, a tolerance-checked worksheet, and CSV export. Hosted runs reopen at their own URL and persist in PostgreSQL. A reset archives the current run and opens a new one. Offline runs stay in memory until the page closes or reloads.
+After sign-in, the catalogue lists five experiments. Each uses the WR‑90 bench layout, equipment palette, rotary controls and CRO, with guided measurements, a tolerance-checked worksheet, and CSV export. Hosted runs reopen at their own URL and persist in PostgreSQL. A reset archives the current run and opens a new one. Offline runs stay in memory until the page closes or reloads.
 
 | Practical | Student measurements |
 |---|---|
 | Reflex-klystron characteristics | Find the CW peak, tune the cavity wavemeter, measure electronic tuning range and sensitivity at the half-power points, and observe the live AM and FM signals. |
 | TE₁₀ frequency and wavelength | Measure frequency at the wavemeter dip, locate adjacent minima on the slotted line, and use waveguide dispersion to compare the two frequency measurements. |
 | Standing-wave ratio and reflection coefficient | Adjust the S-S tuner and measure low and medium SWR directly, then use the double-minimum method at high SWR. |
+| Unknown impedance with a Smith chart | Record the unknown load's maximum and adjacent minimum, then switch to a reference short and record two minima. Use the measured SWR and signed shift to estimate normalized resistance and reactance. |
 
 The source procedure follows the NV9004 manual and IIT Roorkee’s Virtual Labs workflow. The cavity and meter calibration parameters are documented in the experiment configs. The SWR experiment uses a lossless slotted line and an illustrative tuner-depth calibration. [IIT Roorkee reflex-klystron experiment](https://github.com/virtual-labs/exp-reflex-klystron-iitr) · [IIT Roorkee microwave lab catalogue](https://me-iitr.vlabs.ac.in/List%20of%20experiments.html)
+
+The Smith chart uses the reflection radius `|Γ| = (SWR − 1)/(SWR + 1)`. The reference short uses the same load plane as the unknown load. With the carriage positions increasing toward the load, its signed displacement from the unknown minimum determines the phase `∠Γ = π + 4π(xshort − xload)/λg` modulo `2π`. The result in ohms uses the TE₁₀ transverse electric-to-magnetic field ratio as its reference impedance at the measured frequency. [Standing-wave impedance measurement](https://eng.libretexts.org/Bookshelves/Electrical_Engineering/Electronics/Microwave_and_RF_Design_II_-_Transmission_Lines_%28Steer%29/02%3A_Transmission_Lines/2.03%3A_The_Terminated_Lossless_Line) · [Impedance Smith chart](https://eng.libretexts.org/Bookshelves/Electrical_Engineering/Electronics/Fundamentals_of_Microwave_and_RF_Design_%28Steer%29/08%3A_Graphical_Network_Analysis/8.03%3A_Smith_Chart)
 
 The browser and server use the same simulation engine as the offline release. A drag previews readings locally and saves on release. Server-accepted events restore the bench after reload. The beam-supply meter shows the calculated Child–Langmuir current. The two electron-gun dimensions are simulation assumptions pending hardware calibration.
 
@@ -134,7 +137,7 @@ Adjust the URI for custom database credentials. The default `LAB_E2E_BASE_URL` i
 | `node tools/bundlecheck.mjs` | PKG-01…03: no external URL, no `<script src>`, ≤ 400 kB, no `localStorage` |
 | `node tools/filecheck.mjs` | PKG-04: opens from `file://` with all network blocked |
 | `node tools/uicheck.mjs` | Keyboard controls, CRO, connection faults, accessibility, and catalogue navigation |
-| `node tools/practicalcheck.mjs` | Complete the three practicals at 360 and 1280 px, including answer checks and CSV export. Set `LAB_CHECK_URL` to the legacy hosted compatibility build to also check run resumption there. |
+| `node tools/practicalcheck.mjs` | Complete the four NV9004 practicals at 360 and 1280 px, including answer checks and CSV export. Set `LAB_CHECK_URL` to the legacy hosted compatibility build to also check run resumption there. |
 | `npm run publish:vl -- <template-dir>` | Guarded copy into a `ph3-exp-template` checkout |
 
 ---

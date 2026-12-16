@@ -24,7 +24,7 @@ const controls = [
 const keys = ['source', 'frequency', 'detuned', 'low-max', 'low-min', 'medium-max', 'medium-min', 'high-min', 'adjacent-min', 'double-left', 'double-right'] as const;
 
 /** Pages 20–21 describe the discontinuity in front of the matched load. Model it as y = 1 + jB. */
-function tunerReflection(depth_mm: number): Complex {
+export function tunerReflection(depth_mm: number): Complex {
   const b = parameters.tuner.susceptancePerMm * depth_mm;
   const norm = 4 + b * b;
   return { re: -b * b / norm, im: -2 * b / norm };
@@ -58,12 +58,12 @@ function meterReadings(values: PracticalValues, models: BenchModels, bench: Benc
   return { meterStatus: status, meterPower_W, meterReading, meterUnit, meterIndication: `${meterReading.toFixed(2)} ${meterUnit}` };
 }
 
-function read(values: PracticalValues, seed: number, linkOk = true): PracticalReadings {
+/** The SWR and impedance practicals share the same calibrated detector, meter, and slotted line. */
+export function readSwrBench(values: PracticalValues, seed: number, linkOk: boolean, termination: Complex): PracticalReadings {
   const models = buildModels(cfg, sessionFrequency_Hz(cfg, seed));
   models.line = new SlottedLine(models.wg, { ...models.line.p, alpha_NpPerM: parameters.line.alpha_NpPerM });
   const x_mm = values['carriage_mm'] ?? 0;
   const probeDepth = values['probeDepth'] ?? 0;
-  const termination = tunerReflection(values['tunerDepth_mm'] ?? 0);
   const loadPlaneBase_mm = cfg.models.line.loadPlaneBase_mm;
   const drum_mm = values['wavemeterDrum_mm'] ?? 0;
   const o = solveBench({
@@ -112,6 +112,10 @@ function read(values: PracticalValues, seed: number, linkOk = true): PracticalRe
     traceX_mm, tracePower_uW: traceX_mm.map(powerAt_uW),
     drumTraceX_mm, drumTraceDip_dB: drumTraceX_mm.map((x) => linkOk && o.freq_Hz > 0 ? wavemeter.dipDepth_dB(o.freq_Hz, x, 0) : 0),
   };
+}
+
+function read(values: PracticalValues, seed: number, linkOk = true): PracticalReadings {
+  return readSwrBench(values, seed, linkOk, tunerReflection(values['tunerDepth_mm'] ?? 0));
 }
 
 const recorded = (records: readonly PracticalRecord[], key: string) => records.find((r) => r.key === key);

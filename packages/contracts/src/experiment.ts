@@ -1,6 +1,7 @@
 import { parseConfig, practicalBench, practicalModels, type ControlConfig, type ExperimentConfig, type NoiseProfile, type PracticalControl, type PracticalId } from '@lab/engine';
 import cutoff from '../../../experiments/cutoff-frequency/config.json';
 import klystron from '../../../experiments/klystron-tuning/config.json';
+import smith from '../../../experiments/smith-impedance/config.json';
 import swr from '../../../experiments/swr-reflection/config.json';
 import waveguide from '../../../experiments/waveguide-measurement/config.json';
 import { canonicalJson } from './canonical';
@@ -23,7 +24,7 @@ export interface PracticalConfigSnapshot extends BaseRunConfigSnapshot {
   experimentId: PracticalId;
   config: {
     shared: ExperimentConfig;
-    experiment: typeof klystron | typeof swr | typeof waveguide;
+    experiment: typeof klystron | typeof swr | typeof waveguide | (typeof smith & { sharedSwrCalibration: typeof swr });
     bench: ReturnType<typeof practicalBench>;
   };
 }
@@ -55,6 +56,7 @@ const parameters = {
   'klystron-tuning': klystron,
   'waveguide-measurement': waveguide,
   'swr-reflection': swr,
+  'smith-impedance': { ...smith, sharedSwrCalibration: swr },
 };
 
 export function createRunConfig(experimentId: ExperimentId, profile: NoiseProfile = 'realistic'): RunConfigSnapshot {
@@ -159,6 +161,19 @@ const content: Record<ExperimentId, ExperimentContent> = {
     ],
     observations: ['Greater mismatch raises the separation between maxima and minima.', 'A strong mismatch produces narrow nulls.', 'The double-minimum estimate is most accurate at high SWR.'],
   },
+  'smith-impedance': {
+    title: 'Unknown impedance with a Smith chart',
+    description: 'Measure the standing-wave ratio and the shift in a minimum when you substitute a reference short. Use both observations to find complex load impedance.',
+    manualPages: '24–26',
+    theory: 'The standing-wave ratio S gives the magnitude of the reflection coefficient as (S − 1)/(S + 1). Measure two adjacent minima with the reference short to find the guide wavelength. The signed displacement from a load minimum to the first short minimum gives the phase relative to the short. Plot the coefficient Γ on the impedance Smith chart, where the normalized impedance is z = (1 + Γ)/(1 − Γ).',
+    procedure: [
+      'Assemble the slotted-line bench and tune the klystron in AM. Find the wavemeter dip, record the frequency, then detune the wavemeter.',
+      'Select the tuner and matched load. Set the tuner penetration and record the power maximum and adjacent minimum without changing the setup.',
+      'Select the reference short at the same load plane. Record two adjacent minima to measure half the guide wavelength.',
+      'Use the load power ratio and signed minimum shift to solve for normalized resistance and reactance, then submit the calculation.',
+    ],
+    observations: ['SWR determines the radius of a constant-reflection circle.', 'The reference short establishes a phase reference.', 'Minima repeat every half guide wavelength, so either adjacent short minimum gives the same reflection phase.'],
+  },
 };
 
 function experimentSummary(id: ExperimentId): ExperimentSummary {
@@ -172,7 +187,7 @@ function experimentSummary(id: ExperimentId): ExperimentSummary {
 }
 
 export function listExperiments(): readonly ExperimentSummary[] {
-  const ids = ['klystron-tuning', 'waveguide-measurement', 'swr-reflection', 'cutoff-frequency'] satisfies ExperimentId[];
+  const ids = ['klystron-tuning', 'waveguide-measurement', 'swr-reflection', 'smith-impedance', 'cutoff-frequency'] satisfies ExperimentId[];
   return ids.map(experimentSummary);
 }
 

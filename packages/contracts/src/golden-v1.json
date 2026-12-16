@@ -152,6 +152,23 @@
         "lambdaG_mm": 43.35049649892222
       }
     },
+    "smith-impedance": {
+      "sha256": "f48a4cacc4cfcc1cbacde618041304b285bc9f1178b20abcc2bb54dc3f033b45",
+      "events": [
+        { "seq": 0, "eventType": "control", "payload": { "id": "bench:assemble", "value": 1 } },
+        { "seq": 1, "eventType": "control", "payload": { "id": "beamV", "value": 300 } },
+        { "seq": 2, "eventType": "control", "payload": { "id": "repellerV", "value": -205 } },
+        { "seq": 3, "eventType": "control", "payload": { "id": "tunerDepth_mm", "value": 3.5 } },
+        { "seq": 4, "eventType": "control", "payload": { "id": "carriage_mm", "value": 76.13 } },
+        { "seq": 5, "eventType": "control", "payload": { "id": "terminationMode", "value": 1 } }
+      ],
+      "samples": {
+        "meterPower_W": 0.00024846866969089953,
+        "lambdaG_mm": 43.35049649892222,
+        "probe_W": 0.0002484686696908995,
+        "distanceFromMin_mm": 6.181489496766665
+      }
+    },
     "cutoff-frequency": {
       "sha256": "ac480d058161d0e71120918dfd33eac491503afb19a22c240fb695fc7ab083db",
       "events": [

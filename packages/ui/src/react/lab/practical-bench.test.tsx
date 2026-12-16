@@ -40,6 +40,7 @@ describe('NV9004 practical benches', () => {
     ['klystron-tuning', 'Find the CW power peak'],
     ['waveguide-measurement', 'Tune the source'],
     ['swr-reflection', 'Prepare the source and load'],
+    ['smith-impedance', 'Assemble and tune the bench'],
   ] as const)('uses the configured stage and instrument palette for %s', (experimentId, title) => {
     render(<Fixture experimentId={experimentId} />);
     expect(screen.getByRole('heading', { name: title })).toBeTruthy();

@@ -6,6 +6,7 @@ import { imagery, instrumentNames, mountPracticalBench, practicalBenchMarkup, pr
 import type { PracticalClient } from './practical-client';
 import { drawPracticalPlot, type PracticalPlot } from './practical-plot';
 import { mountScope, scopeMarkup } from './scope-panel';
+import { measuredSmithPoint, mountSmithChart } from './smith-chart';
 
 export interface PracticalReadout {
   key: string;
@@ -13,6 +14,8 @@ export interface PracticalReadout {
   unit?: string;
   digits?: number;
   scale?: number;
+  signed?: boolean;
+  afterCheck?: boolean;
 }
 
 interface PracticalStage {
@@ -23,6 +26,7 @@ interface PracticalStage {
   records?: readonly { key: string; label: string }[];
   requires?: readonly string[];
   plot?: PracticalPlot;
+  smithChart?: boolean;
 }
 
 export interface PracticalPresentation {
@@ -108,6 +112,7 @@ export function mountPractical(root: HTMLElement, presentation: PracticalPresent
   let stageIndex = 0;
   const pending: PracticalAction[] = [];
   let saving = false;
+  let smithChart: ReturnType<typeof mountSmithChart> | undefined;
 
   const completed = (step: PracticalStage) => (step.requires ?? []).every((key) => client.snapshot.records.some((r) => r.key === key));
   const canOpen = (index: number) => steps.slice(0, index).every(completed);
@@ -130,8 +135,8 @@ export function mountPractical(root: HTMLElement, presentation: PracticalPresent
     <section class="panel" data-practical="observations" hidden><div class="practical-actions"><h2>Observations</h2><button data-practical="download">Download CSV</button></div><dl data-practical="records"></dl></section>
     <section class="panel" data-practical="outcome" hidden><h2>Calculated results</h2><dl class="practical-readouts" data-practical="results"></dl></section>
     <section class="panel" data-practical="worksheet" hidden><h2>Calculation worksheet</h2>
-      <form data-practical="answer-form"><div class="practical-answers">${answers.map(({ key, label, unit, scale }) =>
-        `<label class="practical-control">${escapeHtml(label)}${unit ? ` (${escapeHtml(unit)})` : ''}<input type="number" required min="0" step="any"
+      <form data-practical="answer-form"><div class="practical-answers">${answers.map(({ key, label, unit, scale, signed }) =>
+        `<label class="practical-control">${escapeHtml(label)}${unit ? ` (${escapeHtml(unit)})` : ''}<input type="number" required ${signed ? '' : 'min="0"'} step="any"
           data-answer="${key}" value="${client.snapshot.values[answerControl(key)] === undefined ? '' : (client.snapshot.values[answerControl(key)] ?? 0) * (scale ?? 1)}"></label>`).join('')}</div>
         <button class="primary" data-practical="verify">Check answers</button></form>
       <ul class="practical-checks" data-practical="checks" aria-live="polite"></ul></section>
@@ -161,6 +166,7 @@ export function mountPractical(root: HTMLElement, presentation: PracticalPresent
     if (!step) return;
     const { readings, values, records, results, checks = [] } = client.snapshot;
     const verified = checks.length === answers.length && checks.every(({ passed }) => passed);
+    smithChart?.showMeasured(verified ? measuredSmithPoint(results) : null);
     paintBench();
     refreshScope();
     for (const field of fields) {
@@ -217,7 +223,7 @@ export function mountPractical(root: HTMLElement, presentation: PracticalPresent
     const outcome = query('outcome');
     const summary = query('results');
     const resultFields = (presentation.results ?? []).filter((result) =>
-      (!answerKeys.has(result.key) || verified) && formatted(results, result) !== undefined);
+      (!(answerKeys.has(result.key) || result.afterCheck) || verified) && formatted(results, result) !== undefined);
     if (outcome) outcome.hidden = !resultFields.length;
     if (summary) summary.innerHTML = tiles(resultFields, results);
     const worksheet = query('worksheet');
@@ -236,16 +242,21 @@ export function mountPractical(root: HTMLElement, presentation: PracticalPresent
     const step = steps[stageIndex];
     if (!step) return;
     const controls = model.controls.filter((control) => step.controls?.includes(control.id));
+    smithChart?.dispose();
+    smithChart = undefined;
     currentStage.innerHTML = `<h2 tabindex="-1">${escapeHtml(step.title)}</h2>
       <ol class="practical-instructions">${step.instructions.map((line) => `<li>${escapeHtml(line)}</li>`).join('')}</ol>
       <div class="inst-grid practical-controls">${instrumentControls(controls, client.snapshot.values)}</div>
       <dl class="practical-readouts" data-practical="readings"></dl>
       ${step.plot ? `<figure class="practical-plot"><canvas data-practical="plot" role="img" aria-label="${escapeHtml(`${step.plot.yLabel} versus ${step.plot.xLabel}`)}"></canvas>
        <figcaption>${escapeHtml(step.plot.xLabel)} (horizontal) · ${escapeHtml(step.plot.yLabel)} (vertical)</figcaption></figure>` : ''}
+      ${step.smithChart ? '<div data-practical="smith-chart"></div>' : ''}
       <div class="practical-actions">${(step.records ?? []).map(({ key }) => `<button data-record="${key}"></button>`).join('')}
       ${stageIndex > 0 ? '<button data-practical="previous">Previous</button>' : ''}
       ${stageIndex < steps.length - 1 ? '<button class="primary" data-practical="next">Next step</button>' : ''}
       <button data-practical="reset">Reset experiment</button></div>`;
+    const chartHost = query('smith-chart');
+    if (chartHost) smithChart = mountSmithChart(chartHost, true);
     dials.clear();
     for (const control of controls) {
       const host = currentStage.querySelector<HTMLElement>(`[data-dial="${control.id}"]`);
@@ -336,13 +347,18 @@ export function mountPractical(root: HTMLElement, presentation: PracticalPresent
 
 function downloadObservations(presentation: PracticalPresentation, client: PracticalClient): void {
   const rows: (string | number | boolean | null)[][] = [['observation', 'quantity', 'value']];
-  for (const record of client.snapshot.records) for (const [key, value] of Object.entries(record.readings)) {
-    if (typeof value !== 'object' || value === null) rows.push([record.key, key, value]);
+  const { checks = [], records, results } = client.snapshot;
+  const observationsOnly = presentation.id === 'smith-impedance' && (!checks.length || checks.some(({ passed }) => !passed));
+  const measuredFields = new Set(presentation.stages.flatMap((stage) => stage.readings?.map(({ key }) => key) ?? []));
+  for (const record of records) for (const [key, value] of Object.entries(record.readings)) {
+    if ((!observationsOnly || measuredFields.has(key)) && (typeof value !== 'object' || value === null)) {
+      rows.push([record.key, key, value]);
+    }
   }
-  for (const [key, value] of Object.entries(client.snapshot.results)) {
+  if (!observationsOnly) for (const [key, value] of Object.entries(results)) {
     if (typeof value !== 'object' || value === null) rows.push(['calculated', key, value]);
   }
-  for (const check of client.snapshot.checks ?? []) {
+  for (const check of checks) {
     rows.push(['submitted', check.key, check.submitted], ['within tolerance', check.key, check.passed]);
   }
   const csv = rows.map((row) => row.map((value) => `"${String(value ?? '').replaceAll('"', '""')}"`).join(',')).join('\r\n');

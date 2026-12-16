@@ -1,4 +1,4 @@
-/** Complete first-three NV9004 workflows against the offline bundle or a local hosted build. */
+/** Complete NV9004 workflows against the offline bundle or a local hosted compatibility build. */
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -46,6 +46,17 @@ const practicals = [
     ],
     answers: { lowSwr: 1.806, lowReflection: 0.287, doubleSwr: 25.14 },
     expected: ['1.81', '2.81', '43.44 mm', '0.55 mm'],
+  },
+  {
+    id: 'smith-impedance', seed: 24,
+    stages: [
+      [['source', { supplyOn: 1, beamV: 300, repellerV: -205 }, '1.00 kHz']],
+      [['frequency', { wavemeterDrum_mm: 11.58 }], ['detuned', { wavemeterDrum_mm: 0 }]],
+      [['load-max', { tunerDepth_mm: 3.4, carriage_mm: 99.59 }], ['load-min', { meterScale: 1, carriage_mm: 88.73 }]],
+      [['short-min-a', { terminationMode: 1, carriage_mm: 91.41 }], ['short-min-b', { carriage_mm: 113.13 }]],
+    ],
+    answers: { swr: 5.995, lambdaG_mm: 43.44, shift_mm: 2.68, normalizedResistance: 0.1937, normalizedReactance: -0.3951 },
+    expected: ['43.440 mm', '2.680 mm', '0.1937', '-0.3951', '-205.32 Ω'],
   },
 ];
 

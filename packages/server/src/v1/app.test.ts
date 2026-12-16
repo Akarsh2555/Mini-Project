@@ -14,18 +14,18 @@ const testApp = (options: Partial<Parameters<typeof createApiApp>[0]> = {}) => c
   ...options,
 });
 
-it('publishes the four experiments, their content, and a route-complete OpenAPI document', async () => {
+it('publishes every experiment, its content, and a route-complete OpenAPI document', async () => {
   const app = testApp();
   try {
     const catalogue = await app.inject({ url: '/api/v1/experiments?page=1&limit=2' });
     expect(catalogue.statusCode).toBe(200);
-    expect(catalogue.json()).toMatchObject({ page: 1, limit: 2, total: 4, items: [{ controls: expect.any(Array) }, { controls: expect.any(Array) }] });
+    expect(catalogue.json()).toMatchObject({ page: 1, limit: 2, total: 5, items: [{ controls: expect.any(Array) }, { controls: expect.any(Array) }] });
     expect((await app.inject({ url: '/api/v1/experiments?limit=101' })).statusCode).toBe(400);
 
     const cutoff = await app.inject({ url: '/api/v1/experiments/cutoff-frequency' });
     expect(cutoff.json()).toMatchObject({ content: { aim: expect.any(String), theory: expect.any(String),
       procedure: expect.any(String), quizzes: expect.anything() } });
-    for (const experiment of ['klystron-tuning', 'waveguide-measurement', 'swr-reflection']) {
+    for (const experiment of ['klystron-tuning', 'waveguide-measurement', 'swr-reflection', 'smith-impedance']) {
       const detail = await app.inject({ url: `/api/v1/experiments/${experiment}` });
       expect(detail.statusCode).toBe(200);
       expect(detail.json()).toMatchObject({ config: expect.any(Object), theory: expect.any(String), procedure: expect.any(Array) });

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const experimentIdSchema = z.enum(['cutoff-frequency', 'klystron-tuning', 'waveguide-measurement', 'swr-reflection']);
+export const experimentIdSchema = z.enum(['cutoff-frequency', 'klystron-tuning', 'waveguide-measurement', 'swr-reflection', 'smith-impedance']);
 export type ExperimentId = z.infer<typeof experimentIdSchema>;
 export const profileSchema = z.enum(['ideal', 'realistic']);
 export const gradeSchema = z.enum(['gold', 'pass', 'fail']);
