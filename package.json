@@ -6,12 +6,15 @@
   "type": "module",
   "workspaces": ["packages/*"],
   "scripts": {
-    "dev": "vite --config vite.react.config.ts --port 5173",
+    "dev": "concurrently --kill-others --names api,ui \"npm run dev:api\" \"npm run dev:ui\"",
+    "dev:ui": "vite --config vite.react.config.ts --port 5173",
     "dev:offline": "vite --port 5173",
     "dev:api": "tsx watch packages/server/src/api-main.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "test:postgres": "vitest run --config vitest.postgres.config.ts",
+    "test:e2e": "playwright test",
+    "test:axe": "playwright test accessibility.spec.ts",
     "test:watch": "vitest",
     "mc": "tsx tools/montecarlo.ts",
     "build": "vite build --config vite.react.config.ts",
@@ -31,12 +34,17 @@
     "check:ui": "node tools/uicheck.mjs",
     "ci": "npm run typecheck && npm test && npm run mc && npm run build:offline && node tools/filecheck.mjs"
   },
+  "dependencies": {
+    "tsx": "^4.19.2"
+  },
   "devDependencies": {
+    "@axe-core/playwright": "^4.10.2",
+    "@playwright/test": "1.64.1",
     "@types/node": "^22.10.2",
     "@vitejs/plugin-react": "^4.7.0",
     "ajv": "^8.17.1",
+    "concurrently": "^9.2.1",
     "playwright": "^1.49.1",
-    "tsx": "^4.19.2",
     "typescript": "^5.7.2",
     "vite": "^6.0.7",
     "vite-plugin-singlefile": "^2.1.0",

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { sql } from 'drizzle-orm';
 import type { Db } from './database';
-import journal from '../migrations/journal.json';
+import journal from '../migrations/journal.json' with { type: 'json' };
 
 export type MigrationDirection = 'up' | 'down';
 

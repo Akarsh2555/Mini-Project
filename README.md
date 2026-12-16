@@ -5,28 +5,42 @@ slotted-line setup, brings a reflex klystron into oscillation, measures the oper
 with a cavity wavemeter, locates successive voltage minima on the slotted line, and determines
 the **guide wavelength λ_g** and the **cutoff frequency f_c** of a WR-90 rectangular waveguide.
 
-Every number the student sees is computed from closed-form physics. There is no lookup table,
-no dead control, no pre-baked report, and no network dependency: the lab ships as **one
-self-contained HTML file** that runs from `file://`.
+The React lab stores accounts and runs in PostgreSQL. Both the hosted lab and the single-file
+Virtual Labs build calculate readings and grades from the same closed-form engine.
 
 ---
 
 ## Quick start
 
-### PostgreSQL API
+### Docker Compose
 
-The hosted React lab uses the PostgreSQL API for accounts, saved runs, and grading. The Virtual Labs single-file build is available separately.
+Start Docker Desktop or Docker Engine with Compose v2, then run this command from the repository root.
 
-Create a PostgreSQL database, copy `.env.example` to `.env`, then set `DATABASE_URL` and `SESSION_SECRET`. Set a random secret for production. A suitable value can be generated with `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`.
+```bash
+docker compose up --build --wait
+```
+
+Compose starts PostgreSQL, applies the current migrations, and waits for the app's readiness check. The lab is available on loopback port `5174`. PostgreSQL is available on loopback port `5432` with the local connection string `postgresql://lab:lab@127.0.0.1:5432/microwave_lab`. Set `LAB_HTTP_PORT` or `LAB_DB_PORT` in your environment or `.env` to use different host ports. `docker compose down` stops the services and retains saved runs in the named database volume. [Open the local lab](http://127.0.0.1:5174)
+
+Compose defaults to local development mode. For a production deployment, set `LAB_NODE_ENV=production`, supply a strong `SESSION_SECRET`, and initialize the database with a strong `POSTGRES_PASSWORD`. Serve the app over HTTPS for secure session cookies. Generate a session secret with `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`.
+
+### Local development and API
+
+Use Node.js 20.12 or newer and a reachable PostgreSQL database. Copy `.env.example` to `.env`, then set `DATABASE_URL` and `SESSION_SECRET`. For local PostgreSQL via Compose, this starts just the database and waits for readiness.
+
+```bash
+docker compose up --wait db
+```
 
 ```bash
 npm ci
 npm run db:migrate
-npm run build:hosted
-npm start
+npm run dev
 ```
 
-Use `npm run dev:api` for an API server that reloads on edits. The default address is `http://127.0.0.1:5174`. `/healthz` checks the process, `/readyz` checks PostgreSQL connectivity, and `/api/v1/openapi.json` documents the API. For local development with a separate frontend origin, set `CORS_ORIGIN` to that exact origin and send cookies with requests. Mutations require `X-Lab-CSRF: 1`. Registration creates student accounts with passwords of 12–256 characters. Sessions slide for seven days. Login and registration share process-local limiters of 10 requests per minute per IP and per normalized email. Action batches are limited to 120 requests per minute per user.
+`npm run dev` starts the API on port `5174` and Vite on port `5173`. Vite proxies `/api` to the API port. Set `LAB_API_TARGET` to override the proxy target. Use `npm run dev:api` or `npm run dev:ui` to run either process individually. To serve compiled assets directly, run `npm run build:hosted` and `npm start`. [Open the Vite development lab](http://localhost:5173)
+
+`/healthz` checks the process, `/readyz` checks PostgreSQL connectivity, and `/api/v1/openapi.json` documents the API. For a separate frontend origin, set `CORS_ORIGIN` to that exact origin and send cookies with requests. Mutations require `X-Lab-CSRF: 1`. Registration creates student accounts with passwords of 12–256 characters. Sessions slide for seven days. Login and registration share process-local limiters of 10 requests per minute per IP and per normalized email. Action batches are limited to 120 requests per minute per user.
 
 A batch accepts up to 100 actions with a `baseRevision` and an `Idempotency-Key` header. When a request times out, retry with the same key and body to recover its original response. A stale revision returns the current revision and cached view. Browser clients can rebuild the engine from the run's `configSnapshot` and pages of `/api/v1/runs/:runId/events?snapshotSeq=<sequence>`. Pass a new key after rebasing a batch. Submit calculation answers in SI units to the run’s `/submit` endpoint. Report downloads use `?format=json` or `?format=csv`. Submitted reports are also addressable by submission ID.
 
@@ -46,11 +60,7 @@ For existing instructor and student accounts, enroll the student with `npm run d
 
 Legacy files have no account identity. Create an owner map with a `files` object keyed by each relative legacy filename and valued by the destination user UUID. Practical paths start with `practicals/`. Preview replay with `npm run db:import-bench-data -- --owner-map owners.json --dry-run`, then run the command without `--dry-run` to import. Repeat imports of the same file are safe. The practical files contain no calibration version, so they use the pinned baseline calibration.
 
-The opt-in PostgreSQL verification suite runs with `LAB_TEST_DATABASE_URL` set and `npm run test:postgres`. Use a test database account with permission to create an isolated schema. The suite exercises migration up/down and uses a unique schema for each run. `npm test` does not connect to PostgreSQL.
-
 ### Hosted React bench
-
-Open the local lab after running the commands above. For UI development, run `npm run dev:api` and `npm run dev` in separate terminals, then open the Vite address. Vite proxies `/api` to the local API port. Set `LAB_API_TARGET` to override the target. Node 20 or newer is required. [Open the local lab](http://127.0.0.1:5174)
 
 After sign-in, the catalogue lists the four experiments. Each uses the WR‑90 bench layout, equipment palette, rotary controls and CRO, with guided measurements, a tolerance-checked worksheet, and CSV export. Hosted runs reopen at their own URL and persist in PostgreSQL. A reset archives the current run and opens a new one. Offline runs stay in memory until the page closes or reloads.
 
@@ -87,29 +97,45 @@ npm run dev:offline    # offline preview served by Vite
 npm run build:offline  # -> dist/simulation/index.html (one offline file)
 ```
 
-Then open `dist/simulation/index.html` in any browser — no server required.
+Open `dist/simulation/index.html` directly in your browser. The file includes all scripts and assets and runs offline.
 
-To run the whole verification pipeline:
+## Release verification
 
 ```bash
-npm run ci             # typecheck + unit tests + Monte Carlo + build + offline check
+npm ci
+npx playwright install chromium
+npm run ci
 ```
+
+Use a new Compose project name for a clean release check. These alternate ports let the verification stack run alongside the development stack. The database account needs permission to create an isolated schema for the PostgreSQL suite. Playwright creates test accounts and runs in the database used by the app.
+
+```powershell
+$env:LAB_HTTP_PORT = '5274'
+$env:LAB_DB_PORT = '5532'
+docker compose -p microwave-release-check up --build --wait
+$env:LAB_TEST_DATABASE_URL = 'postgresql://lab:lab@127.0.0.1:5532/microwave_lab'
+$env:LAB_E2E_BASE_URL = 'http://127.0.0.1:5274'
+npm run test:postgres
+npm run test:e2e
+docker compose -p microwave-release-check down
+```
+
+Adjust the URI for custom database credentials. The default `LAB_E2E_BASE_URL` is `http://127.0.0.1:5174`. Set `LAB_PLAYWRIGHT_CHANNEL=chrome` to use an installed Chrome for the hosted browser checks.
 
 | Command | What it runs |
 |---|---|
-| `npm run typecheck` | `tsc` strict, no emit |
-| `npm test` | Vitest: CORE-01…24 and ENG-01…32 |
-| `npm run mc` | MC-01…06, 300 virtual students per scenario; fails if the recommended procedure passes < 99 % |
+| `npm run ci` | Strict typecheck, Vitest, Monte Carlo, single-file build, and offline browser smoke check |
+| `npm test` | Vitest unit and component tests without a database connection |
+| `npm run mc` | 300 virtual students per scenario. The recommended procedure must pass at least 99% of the time. |
+| `npm run test:postgres` | Live PostgreSQL migration and API tests in an isolated schema |
+| `npm run test:e2e` | Playwright functional and axe accessibility checks against the running lab at 360 px and 1280 px |
+| `npm run test:axe` | Accessibility specs only. The full Playwright run already includes these. |
 | `npm run build:offline` | Vite single-file bundle |
 | `node tools/bundlecheck.mjs` | PKG-01…03: no external URL, no `<script src>`, ≤ 400 kB, no `localStorage` |
 | `node tools/filecheck.mjs` | PKG-04: opens from `file://` with all network blocked |
 | `node tools/uicheck.mjs` | Keyboard controls, CRO, connection faults, accessibility, and catalogue navigation |
-| `node tools/practicalcheck.mjs` | Complete the three practicals at 360 and 1280 px, including answer checks and CSV export. Set `LAB_CHECK_URL` to a running hosted lab to also test resuming a saved run. |
+| `node tools/practicalcheck.mjs` | Complete the three practicals at 360 and 1280 px, including answer checks and CSV export. Set `LAB_CHECK_URL` to the legacy hosted compatibility build to also check run resumption there. |
 | `npm run publish:vl -- <template-dir>` | Guarded copy into a `ph3-exp-template` checkout |
-
-**Requirements:** Node 20 or newer (Node 23 was used here). Chromium for the browser checks:
-`npx playwright install chromium`. No environment variables, no API keys, no backend, no paid
-services — the lab is entirely client-side and offline.
 
 ---
 
@@ -132,24 +158,18 @@ and check before redistributing).
 
 ## Architecture
 
-Three packages with strictly one-way dependencies, plus a data-only experiment folder.
+The shared simulation layers serve both builds. The hosted build connects the React UI to the API and PostgreSQL.
 
 ```
-packages/core     pure physics          imports nothing from this repo
-      │
-      ▼
-packages/engine   session, noise,       imports core only
-                  topology, FSM,
-                  grader, report
-      │
-      ▼
-packages/ui       SVG bench, knobs,     imports engine and core
-                  CRO, panels              the only place with DOM
-
-experiments/cutoff-frequency/config.json    components, controls, bounds,
-                                            model parameters + provenance,
-                                            noise profiles, tolerances, tasks
-tools/            publish, virtual student, Monte Carlo, browser checks
+packages/core       Pure physics
+packages/engine     Session, noise, topology, grading, and replay over core
+packages/contracts Public DTOs and run and report contracts over engine
+packages/db         PostgreSQL schema, repositories, migrations, and import tools
+packages/server     HTTP routes, sessions, permissions, and hosted assets
+packages/ui         React lab, offline bench, SVG instruments, and CRO canvas
+experiments/        Components, controls, bounds, provenance, and tasks
+tests/e2e/          Hosted Playwright and axe checks
+tools/              Publishing, Monte Carlo, and offline browser checks
 ```
 
 ### Data flow
@@ -167,10 +187,9 @@ knob move ──▶ Session.do(event)           append-only event log
             UI renders · observation table · verify() · report
 ```
 
-A control change is an **event in the log, not a mutation**. Because the core is a pure
-function and the channel is a pure function of `(seed, channel, eventId)`, the log alone
-reproduces everything the student saw — which is how an instructor regrades or audits a
-submission.
+Each accepted control change appends an event to the log. The physics core and measurement
+channel are pure, so the stored seed, model configuration, and events reproduce the readings
+an instructor sees during replay.
 
 ### Key design decisions
 
@@ -215,7 +234,7 @@ particular physical bench. All data in the lab is simulated and is labelled as s
 
 | File | Contents |
 |---|---|
-| `AGENT.md` | The project's non-negotiable rules (also as `CLAUDE.md` / `AGENTS.md`) |
+| `AGENTS.md` / `AGENT.md` | Workspace rules and release checks |
 | `docs/TRACEABILITY.md` | Research evidence → requirement → component → test case → verification result |
 | `docs/CONFLICTS-AND-ASSUMPTIONS.md` | Every contradiction between the three source documents, how it was resolved, and the assumptions made |
 | `docs/MANUAL-TEST-GUIDE.md` | Step-by-step manual walkthrough with the expected reading at every step |
@@ -227,13 +246,9 @@ particular physical bench. All data in the lab is simulated and is labelled as s
 
 ---
 
-## Scope of this prototype
+## Virtual Labs publication
 
-Built and verified: the physics core, the simulation engine, the full bench UI, the grader with
-its twelve diagnostic hints, the dynamic report with CSV export, the statistical validation
-harness, and the offline single-file packaging.
-
-Out of scope here (and reported as such, not as passing): the live Virtual Labs template build
-(`PKG-05`…`PKG-08`), which needs the external `ph3-exp-template` and `ph3-lab-mgmt`
-repositories, and the human acceptance script `UAT-01`…`UAT-10`, which needs two testers.
-`tools/publish/publish.mjs` implements the guarded hand-off those steps consume.
+`npm run publish:vl -- <template-dir>` copies the offline artifact into the external
+`ph3-exp-template` repository after checking the bundle. Template publication (`PKG-05`…`PKG-08`)
+uses the external build workflow. Human acceptance (`UAT-01`…`UAT-10`) uses the separate
+manual script and two testers.

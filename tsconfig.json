@@ -25,5 +25,5 @@
       "@lab/db": ["packages/db/src/index.ts"]
     }
   },
-  "include": ["packages/**/*.ts", "packages/**/*.tsx", "tools/**/*.ts", "vite*.config.ts", "vitest*.config.ts"]
+  "include": ["packages/**/*.ts", "packages/**/*.tsx", "tools/**/*.ts", "tests/e2e/**/*.ts", "playwright.config.ts", "vite*.config.ts", "vitest*.config.ts"]
 }

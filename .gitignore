@@ -3,6 +3,8 @@ dist/
 *.log
 .vitest/
 .bench-data/
+test-results/
+playwright-report/
 .env
 .env.*
 !.env.example

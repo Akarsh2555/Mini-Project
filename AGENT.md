@@ -1,35 +1,45 @@
-# AGENT.md - Slotted-Line Bench Virtual Lab
+# Slotted-Line Bench Virtual Lab workspace guide
 
 Experiment: determine guide wavelength (lambda_g) and cutoff frequency (fc) of a WR-90 rectangular
-waveguide on a reflex-klystron slotted-line bench. It ships to Virtual Labs as ONE static file,
-`experiment/simulation/index.html`, inside a ph3-exp-template checkout.
+waveguide on a reflex-klystron slotted-line bench. The hosted React lab serves the experiments, reports,
+and instructor replay. The Virtual Labs release is one static file at `experiment/simulation/index.html`
+inside a ph3-exp-template checkout.
 
 ## 1. Commands (run from the repo root)
 
 ```
 npm run typecheck      tsc strict, no emit. Must be clean.
-npm test               Vitest, all packages (56 tests). Must be green.
+npm test               Vitest unit and component tests. Must be green.
 npm run mc             300 virtual students per scenario. Exits 1 if the recommended (equal-level) procedure passes < 99 %.
-npm run build          Vite single-file bundle -> dist/simulation/index.html
+npm run dev            Run the Vite UI and API together against PostgreSQL.
+npm run build:hosted   Vite React assets and the compiled API.
+docker compose up --build --wait
+npm run test:postgres  Live API and migration suite with LAB_TEST_DATABASE_URL.
+npm run test:e2e       Live functional and axe checks at 360 px and 1280 px.
+npm run test:axe       Axe-only subset of test:e2e.
+npm run build:offline  Vite single-file bundle -> dist/simulation/index.html.
 npm run publish:vl -- <template-dir>   guarded copy into <template-dir>/experiment/simulation/
-npm run ci             typecheck + test + mc + build + offline check
+npm run ci             typecheck + test + mc + build:offline + offline check
 ```
 
-Use Node 20 or newer here. Never try to make this repo build on Node 12 or 16: the template's Node 16
-workflow only wraps the committed static file and must never compile our TypeScript.
+Use Node 20.12 or newer. The template's Node 16 workflow wraps the committed HTML file.
+See the README for local Compose addresses, live test environment variables, and Chromium installation.
 
 ## 2. Layout and dependency direction
 
 ```
 packages/core     pure physics. Imports nothing from this repo.
 packages/engine   Session, MeasurementChannel, topology, FSM, verify, report. Imports core only.
-packages/ui       SVG bench, knobs, CRO canvas. Imports engine and core. The only place with DOM.
+packages/contracts Public DTOs and deterministic run/report adapters over engine.
+packages/db       PostgreSQL repositories and migrations. Owns persisted data.
+packages/server   HTTP routes, authentication, permissions, and hosted assets.
+packages/ui       React SPA, offline bench, SVG knobs, CRO canvas. Owns browser rendering.
 experiments/cutoff-frequency/config.json   components, controls, bounds, tolerances, tasks.
 tools/            publish script, virtual student, Monte Carlo, browser checks.
 ```
 
-Import only through the aliases @lab/core and @lab/engine. A lower layer must never import an upper
-one. If you need something from above, pass it in as a parameter.
+Use workspace aliases for cross-package imports. A lower layer must never import an upper one.
+Pass any required data from an upper layer as a parameter.
 
 ## 3. Non-negotiable rules (each one has a test or a script that enforces it)
 
@@ -37,11 +47,11 @@ one. If you need something from above, pass it in as a parameter.
    function of knob positions computed by solveBench. No piecewise maps from dial value to output.
 2. NO DEAD CONTROLS. Every control in config.json lists `affects`, and a test proves that moving it
    changes at least one listed output. A knob that does nothing is a bug, not a placeholder.
-3. ONE SPA, ONE SESSION. All state lives in a single Session (seed + append-only event log).
-   No localStorage or URL-passed state for physics, no multi-page flow. The UI calls Session methods
-   and renders what Session returns; it never computes physics itself.
-4. NO CDN, NO NETWORK. No remote script, stylesheet, font, image or fetch. Dependencies are bundled.
-   `publish.mjs` refuses a bundle with any external URL or `<script src>`.
+3. ONE SPA, ONE SESSION PER RUN. Physics state comes from one seed and append-only event log per run.
+   Hosted routes identify runs and use the same-origin API for persistence. Browser previews and server
+   grades use the shared engine. Keep physics state out of URLs and localStorage.
+4. SELF-CONTAINED ASSETS. Bundle scripts, styles, fonts, and images. The hosted lab uses the same-origin API.
+   The offline bundle runs with all network requests blocked. `publish.mjs` refuses external URLs and `<script src>`.
 5. TOLERANCE-BASED CHECKING. Never compare answers as strings. verify() scores each value against
    ground truth: pass band = max(spec band, 3 x GUM-propagated uncertainty). Spec bands: lambda_g
    1.5 %, fc 2.0 %. Do not widen or narrow them without a spec change.
@@ -98,10 +108,10 @@ Adding or changing a control, tolerance, task or component:
 - The CRO canvas redraws only when state or time changes; keep a 60 FPS budget. aria-live regions
   announce settled values, not every frame.
 - Layout must work at 360 px wide. No horizontal page scroll.
-- The page runs inside an iframe. The template appends a script tag after our markup; do not depend
-  on being the last element, and do not add that script yourself.
-- Bundle size budget: 400 kB. Check `npm run build` output before adding a dependency, and prefer
-  writing 30 lines over adding a library. A PDF library is allowed only when bundled locally.
+- Virtual Labs embeds the offline page in an iframe and appends a script after the markup. Keep the
+  offline artifact compatible with that layout.
+- The offline bundle budget is 400 kB. Check `npm run build:offline` output before adding a dependency,
+  and prefer writing 30 lines over adding a library. Bundle PDF libraries locally.
 
 ## 8. Testing rules
 
@@ -111,11 +121,16 @@ Adding or changing a control, tolerance, task or component:
   no-dead-controls. tools: Monte Carlo and browser checks.
 - Do not weaken, skip or delete a test to get green. If a test is wrong, say why in the commit.
 - Randomised tests use fixed seeds. Never depend on wall-clock time.
-- Before declaring a UI change done, run `node tools/filecheck.mjs` (file:// offline open) and
-  `node tools/uicheck.mjs` (keyboard, CRO). Look at a screenshot; passing code is not proof the
-  page looks right.
+- For hosted UI changes, run the relevant Playwright checks and review the layout at 360 px and 1280 px.
+  The full `npm run test:e2e` includes axe. Run the axe-only command for a focused accessibility check.
+- For offline or shared bench changes, run `node tools/filecheck.mjs` (offline open) and
+  `node tools/uicheck.mjs` (keyboard, CRO). Review a screenshot for changes to the bench layout.
 
 ## 9. Build and publish
+
+Hosted release verification uses a clean Compose stack, `npm run test:postgres`, and `npm run test:e2e`.
+
+For Virtual Labs publication:
 
 1. npm run ci
 2. Check out ph3-exp-template next to this repo.
@@ -151,7 +166,8 @@ itself; that is outside this repo's control, so enforce "no CDN" on OUR bundle o
 - [ ] npm run mc still passes (equal-level procedure >= 99 %) and the correct student gets no hints.
 - [ ] No new lookup table, dead control, CDN reference, Math.random or Date.now in core/engine.
 - [ ] Golden values untouched. New parameters have a provenance note in config.json.
-- [ ] npm run build is under 400 kB and publish.mjs accepts it.
+- [ ] The offline build is under 400 kB and publish.mjs accepts it.
+- [ ] Hosted releases pass live PostgreSQL, Playwright, and axe checks on a clean Compose stack.
 - [ ] UI changes: keyboard-only walk-through done, screenshot reviewed at 360 px and 1280 px.
 - [ ] Report still regenerates identically from the same seed and log.
 - [ ] Summary of the change says what was verified and what was not.
