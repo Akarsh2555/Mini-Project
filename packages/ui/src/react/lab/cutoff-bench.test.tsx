@@ -42,8 +42,8 @@ function numberField(label: string, value: string) {
 
 it('assembles a connection manually and toggles and removes its flange from the keyboard', () => {
   render(<Fixture />);
-  click('Place Klystron mount');
-  click('Place Isolator');
+  click(/^Klystron mount/);
+  click(/^Isolator/);
   click('Output port of Klystron mount');
   click('Input port of Isolator');
   const loose = screen.getByRole('button', { name: 'Flange Klystron mount to Isolator, loose' });

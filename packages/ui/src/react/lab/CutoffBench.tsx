@@ -270,18 +270,20 @@ export function CutoffBench({ config, view, commit, preview, clearPreview, submi
           <p className="menu-help">Choose a part or drag it onto the bench.</p>
           <ul className="palette" data-role="palette" ref={palette}>{components.map(({ id }) => {
             const label = partLabel(id);
+            const description = CATALOG[id]?.blurb;
             const placed = canUse(view, id);
             const draggable = !readOnly && !placed;
             return <li key={id}>
               <button type="button" className={`pal-item${placed ? ' placed' : ''}`} data-place={id}
-                aria-label={placed ? `${label} placed` : `Place ${label}`} disabled={!draggable} draggable={draggable}
+                disabled={!draggable} draggable={draggable}
                 onClick={() => place(id)} onDragStart={event => {
                   event.dataTransfer.setData(benchPartType, id);
                   event.dataTransfer.effectAllowed = 'copy';
                 }}>
                 <span className="pal-thumb"><PartImage id={id} /></span>
-                <span className="pal-text"><b>{label}</b><small>{CATALOG[id]?.blurb}</small></span>
+                <span className="pal-text"><b>{label}</b><small>{description}</small></span>
                 <span className="pal-state" aria-hidden="true">{placed ? '✓' : '+'}</span>
+                {placed && <span className="app-sr-status">Placed</span>}
               </button>
             </li>;
           })}</ul>

@@ -30,6 +30,7 @@ export function AppShell() {
       <nav aria-label="Main navigation" className="app-nav">
         <Link className="app-brand" to="/">Microwave virtual lab</Link>
         <div className="app-nav-pages">
+          <NavLink to="/experiments">Experiments</NavLink>
           <NavLink to="/runs">Run history</NavLink>
           {user.role === 'instructor' && <NavLink to="/instructor">Instructor dashboard</NavLink>}
         </div>
@@ -57,7 +58,7 @@ export function NotFound() {
   return <main className="app-page app-status-page">
     <h1 tabIndex={-1} ref={heading}>Page not found</h1>
     <p>The page may have moved, or the address may be incorrect.</p>
-    <Link className="app-button app-button-primary" to="/">All experiments</Link>
+    <Link className="app-button app-button-primary" to="/experiments">All experiments</Link>
   </main>;
 }
 
@@ -67,11 +68,11 @@ export function RouteError() {
   if (isRouteErrorResponse(error) && error.status === 403) return <main className="app-page app-status-page">
     <h1 tabIndex={-1}>Access denied</h1>
     <p role="alert">{error.statusText || 'This account does not have access to this page.'}</p>
-    <Link className="app-button" to="/">All experiments</Link>
+    <Link className="app-button" to="/experiments">All experiments</Link>
   </main>;
   return <main className="app-page app-status-page">
     <h1 tabIndex={-1}>Could not open this page</h1>
     <p role="alert">{isRouteErrorResponse(error) ? error.statusText || 'Please try again.' : messageFor(error)}</p>
-    <Link className="app-button" to="/">All experiments</Link>
+    <Link className="app-button" to="/experiments">All experiments</Link>
   </main>;
 }

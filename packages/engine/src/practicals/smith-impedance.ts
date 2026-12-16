@@ -1,7 +1,7 @@
 import { impedanceFromSlottedLine, SHORT } from '@lab/core';
-import benchConfig from '../../../../experiments/cutoff-frequency/config.json';
-import parameters from '../../../../experiments/smith-impedance/config.json';
-import swrParameters from '../../../../experiments/swr-reflection/config.json';
+import benchConfig from '../../../../experiments/cutoff-frequency/config.json' with { type: 'json' };
+import parameters from '../../../../experiments/smith-impedance/config.json' with { type: 'json' };
+import swrParameters from '../../../../experiments/swr-reflection/config.json' with { type: 'json' };
 import { buildWaveguide, parseConfig } from '../factory';
 import type { PracticalModel, PracticalReadings, PracticalRecord, PracticalSnapshot, PracticalValues } from '../practical';
 import { readSwrBench, swrReflectionModel, tunerReflection } from './swr-reflection';

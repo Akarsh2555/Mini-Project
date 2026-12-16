@@ -105,7 +105,7 @@ export default function RunHistoryPage() {
     </p>}
     {query.data && !query.data.total && <p>
       {hasFilters ? 'No runs match these filters.' : 'You have no saved runs yet.'}{' '}
-      {hasFilters ? <Link to="/runs">Clear filters</Link> : <Link to="/">Choose an experiment</Link>}
+      {hasFilters ? <Link to="/runs">Clear filters</Link> : <Link to="/experiments">Choose an experiment</Link>}
     </p>}
     {query.data && query.data.total > 0 && query.data.items.length === 0 &&
       <p>No runs on this page. <Link to={{ search: historySearch(1, experimentId, status).toString() }}>First page</Link></p>}

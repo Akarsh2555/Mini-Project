@@ -1,9 +1,9 @@
 import { parseConfig, practicalBench, practicalModels, type ControlConfig, type ExperimentConfig, type NoiseProfile, type PracticalControl, type PracticalId } from '@lab/engine';
-import cutoff from '../../../experiments/cutoff-frequency/config.json';
-import klystron from '../../../experiments/klystron-tuning/config.json';
-import smith from '../../../experiments/smith-impedance/config.json';
-import swr from '../../../experiments/swr-reflection/config.json';
-import waveguide from '../../../experiments/waveguide-measurement/config.json';
+import cutoff from '../../../experiments/cutoff-frequency/config.json' with { type: 'json' };
+import klystron from '../../../experiments/klystron-tuning/config.json' with { type: 'json' };
+import smith from '../../../experiments/smith-impedance/config.json' with { type: 'json' };
+import swr from '../../../experiments/swr-reflection/config.json' with { type: 'json' };
+import waveguide from '../../../experiments/waveguide-measurement/config.json' with { type: 'json' };
 import { canonicalJson } from './canonical';
 import type { ExperimentId } from './schemas';
 

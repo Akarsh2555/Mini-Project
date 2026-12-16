@@ -1,3 +1,11 @@
+#app.react-app-root {
+  max-width: none;
+  width: 100%;
+  min-height: 100vh;
+  margin: 0;
+  padding: 0;
+}
+
 .app-header,
 .app-page,
 .app-auth-page {
@@ -15,10 +23,11 @@
 }
 
 .app-nav {
-  max-width: 76rem;
+  max-width: none;
+  width: 100%;
   min-height: 3.5rem;
   margin-inline: auto;
-  padding: .55rem clamp(.85rem, 3vw, 2rem);
+  padding: .55rem clamp(.85rem, 2.5vw, 2.5rem);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -36,15 +45,21 @@
 .app-nav-pages {
   display: flex;
   flex-wrap: wrap;
-  gap: .15rem .8rem;
+  gap: .15rem;
   align-items: center;
+  padding: .2rem;
+  border: 1px solid var(--app-border);
+  border-radius: 1.4rem;
+  background: #edf2ed;
 }
 .app-nav-pages a {
   color: var(--app-teal);
-  text-underline-offset: .22em;
-  padding: .35rem .15rem;
+  text-decoration: none;
+  padding: .38rem .75rem;
+  border-radius: 1.2rem;
 }
-.app-nav-pages a[aria-current="page"] { font-weight: 800; }
+.app-nav-pages a:hover { text-decoration: underline; }
+.app-nav-pages a[aria-current="page"] { font-weight: 800; color: #fff; background: var(--app-teal); }
 
 .app-account {
   min-width: 0;
@@ -80,9 +95,10 @@
 .app-skip-link:focus { transform: none; }
 
 .app-page {
-  max-width: 72rem;
+  width: 100%;
+  max-width: none;
   margin-inline: auto;
-  padding: clamp(1.25rem, 5vw, 3rem) clamp(.85rem, 4vw, 2rem);
+  padding: clamp(1.25rem, 3vw, 2.5rem) clamp(.85rem, 3vw, 2.5rem);
 }
 
 .app-page h1,
@@ -99,6 +115,39 @@
 .app-page-heading { margin: 0 0 1.55rem; }
 .app-page-heading p { color: var(--app-muted); font-size: 1.05rem; max-width: 68ch; margin: .55rem 0 0; }
 .app-back-link { display: inline-block; margin-bottom: 1rem; }
+
+.app-home { padding-block: clamp(1rem, 4vw, 3.5rem); }
+.app-home-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, .78fr);
+  align-items: center;
+  gap: clamp(1.8rem, 5vw, 5rem);
+  padding: clamp(1.25rem, 5vw, 4rem);
+  max-width: 76rem;
+  margin-inline: auto;
+  border: 1px solid var(--app-border);
+  border-radius: 1.15rem;
+  background: linear-gradient(115deg, #fbfcf8 22%, #e5ede4 100%);
+}
+.app-home-intro h1 { max-width: 15ch; font-size: clamp(2.3rem, 5vw, 4.4rem); }
+.app-home-intro p { max-width: 46ch; color: var(--app-muted); font-size: clamp(1rem, 2vw, 1.2rem); }
+.app-home-actions { display: flex; flex-wrap: wrap; gap: .7rem; margin-top: 1.5rem; }
+.app-home-instrument {
+  margin: 0;
+  padding: clamp(1rem, 3vw, 2rem);
+  text-align: center;
+  color: #e2f2e9;
+  background-color: #183b35;
+  background-image: linear-gradient(#ffffff0c 1px, transparent 1px), linear-gradient(90deg, #ffffff0c 1px, transparent 1px);
+  background-size: 22px 22px;
+  border: 1px solid #1e4b42;
+  border-radius: .85rem;
+  box-shadow: inset 0 0 2.2rem #06211b6b;
+}
+.app-home-instrument img { display: block; width: 100%; max-width: 24rem; height: auto; margin-inline: auto; }
+.app-home-instrument figcaption { margin-top: .9rem; font-size: .88rem; }
+.app-home-catalogue { max-width: 76rem; margin: clamp(2rem, 5vw, 4rem) auto 0; }
+.app-home-catalogue > h2 { font: 700 clamp(1.55rem, 3vw, 2.3rem)/1.15 var(--serif); }
 
 .app-experiment-list {
   display: grid;
@@ -122,10 +171,17 @@
   text-decoration: none;
 }
 
-.app-experiment-card :where(h2, p) { margin: 0; }
+.app-experiment-card :where(h2, h3, p) { margin: 0; }
+.app-experiment-card :where(h2, h3) { font-size: clamp(1.12rem, 2.3vw, 1.35rem); }
 .app-experiment-card p, .app-experiment-card small { color: var(--app-muted); }
 .app-experiment-card:hover { border-color: var(--app-teal); background: #eef6ef; }
-.app-experiment-link { margin-top: auto; font-weight: 700; }
+.app-experiment-link { margin-top: auto; padding-top: .65rem; border-top: 1px solid var(--app-border); font-weight: 700; }
+
+@media (min-width: 70rem) {
+  .app-experiment-list:has(> li:nth-child(5):last-child) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .app-experiment-list:has(> li:nth-child(5):last-child) > li { grid-column: span 2; }
+  .app-experiment-list:has(> li:nth-child(5):last-child) > li:nth-last-child(-n+2) { grid-column: span 3; }
+}
 
 .app-overview-grid {
   display: grid;
@@ -156,8 +212,33 @@
   padding: 1rem;
 }
 
-.app-form-card { width: min(100%, 28rem); }
-.app-form-brand { margin: 0 0 .55rem; font-weight: 700; color: var(--app-teal); }
+.app-auth-layout {
+  display: grid;
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1fr);
+  width: min(100%, 55rem);
+  overflow: hidden;
+  border: 1px solid var(--app-border);
+  border-radius: 1rem;
+  background: var(--app-surface);
+}
+.app-auth-intro { padding: clamp(1.2rem, 4vw, 3rem); background: #183b35; color: #f0f7f0; }
+.app-auth-intro p { max-width: 32ch; line-height: 1.55; }
+.app-auth-intro .app-auth-intro-title { margin: 0; font: 700 clamp(1.6rem, 4vw, 2.65rem)/1.1 var(--serif); }
+.app-auth-intro img { display: block; width: 100%; max-width: 20rem; height: auto; margin-top: 2rem; }
+.app-auth-layout .app-form-card { width: 100%; padding: clamp(1.15rem, 4vw, 2.5rem); border: 0; border-radius: 0; }
+.app-form-brand { display: inline-block; margin-bottom: .9rem; font-weight: 700; color: var(--app-teal); }
+.app-auth-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .25rem;
+  margin-bottom: 1.35rem;
+  padding: .25rem;
+  border: 1px solid var(--app-border);
+  border-radius: .45rem;
+  background: #eef6ef;
+}
+.app-auth-tabs a { padding: .55rem .35rem; text-align: center; text-decoration: none; border-radius: .3rem; }
+.app-auth-tabs a[aria-current="page"] { background: var(--app-teal); color: #fff; font-weight: 700; }
 .app-form-card h1 { margin-bottom: 1.3rem; }
 .app-form { display: grid; gap: .85rem; min-width: 0; }
 .app-form label { font-weight: 700; display: grid; gap: .3rem; min-width: 0; }
@@ -183,8 +264,6 @@
   background: #f9e4df;
   color: #70271b;
 }
-
-.app-account-switch { margin: 1rem 0 0; }
 
 .app-button {
   display: inline-flex;
@@ -216,6 +295,9 @@
 }
 
 @media (max-width: 46rem) {
+  .app-home-hero { grid-template-columns: minmax(0, 1fr); }
+  .app-auth-layout { grid-template-columns: minmax(0, 1fr); max-width: 28rem; }
+  .app-auth-intro { display: none; }
   .app-overview-grid { grid-template-columns: minmax(0, 1fr); }
   .app-run-card { grid-row: 1; }
 }

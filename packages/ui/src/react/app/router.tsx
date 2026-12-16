@@ -4,12 +4,14 @@ import { ApiRequestError } from '../sync/http';
 import { catalogueQuery, experimentQuery } from './api';
 import { AuthPage } from './AuthPage';
 import { ExperimentCatalogue, ExperimentOverview } from './Experiments';
+import { HomePage } from './HomePage';
 import { requireInstructor, requireUser } from './navigation';
 import { AppShell, NotFound, RouteError } from './Shell';
 import './app.css';
 
 export function createLabRoutes(queryClient: QueryClient): RouteObject[] {
   return [
+    { path: '/', element: <HomePage /> },
     { path: '/login', element: <AuthPage key="login" mode="login" /> },
     { path: '/register', element: <AuthPage key="register" mode="register" /> },
     {
@@ -19,7 +21,7 @@ export function createLabRoutes(queryClient: QueryClient): RouteObject[] {
       errorElement: <RouteError />,
       children: [
         {
-          index: true,
+          path: '/experiments',
           loader: async ({ request }) => {
             await requireUser(queryClient, request);
             return queryClient.fetchQuery(catalogueQuery);

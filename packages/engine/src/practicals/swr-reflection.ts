@@ -1,6 +1,6 @@
 import { solveBench, SlottedLine, type BenchModels, type BenchOutputs, type Complex } from '@lab/core';
-import benchConfig from '../../../../experiments/cutoff-frequency/config.json';
-import parameters from '../../../../experiments/swr-reflection/config.json';
+import benchConfig from '../../../../experiments/cutoff-frequency/config.json' with { type: 'json' };
+import parameters from '../../../../experiments/swr-reflection/config.json' with { type: 'json' };
 import { buildModels, controlsById, parseConfig, sessionFrequency_Hz } from '../factory';
 import type { PracticalControl, PracticalModel, PracticalReadings, PracticalRecord, PracticalSnapshot, PracticalValues } from '../practical';
 

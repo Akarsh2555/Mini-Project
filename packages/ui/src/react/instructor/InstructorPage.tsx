@@ -148,7 +148,7 @@ export default function InstructorPage() {
 
   if (role !== 'instructor') return <main className="app-page app-status-page">
     <h1 tabIndex={-1}>Instructor access required</h1>
-    <Link className="app-button" to="/">All experiments</Link>
+    <Link className="app-button" to="/experiments">All experiments</Link>
   </main>;
 
   const results = submissions.data;

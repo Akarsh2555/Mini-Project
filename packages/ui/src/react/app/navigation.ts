@@ -3,18 +3,20 @@ import type { QueryClient } from '@tanstack/react-query';
 import { redirect } from 'react-router-dom';
 import { userQuery } from './api';
 
+export const experimentsPath = '/experiments';
+
 export function safeReturnTo(input: string | null): string {
-  if (!input?.startsWith('/') || input.startsWith('//') || /[\\\u0000-\u001f]/u.test(input)) return '/';
+  if (!input?.startsWith('/') || input.startsWith('//') || /[\\\u0000-\u001f]/u.test(input)) return experimentsPath;
   try {
     const url = new URL(input, 'https://lab.local');
-    if (url.origin !== 'https://lab.local') return '/';
+    if (url.origin !== 'https://lab.local') return experimentsPath;
     const { pathname, search, hash } = url;
     const coursePath = /^\/(?:runs|reports\/[0-9a-z-]+|instructor(?:\/runs\/[0-9a-z-]+\/replay)?)\/?$/iu;
-    const experimentPath = /^\/experiments\/[a-z-]+(?:\/lab\/[0-9a-z-]+)?\/?$/iu;
-    if (pathname !== '/' && !coursePath.test(pathname) && !experimentPath.test(pathname)) return '/';
+    const experimentPath = /^\/experiments(?:\/[a-z-]+(?:\/lab\/[0-9a-z-]+)?)?\/?$/iu;
+    if (!coursePath.test(pathname) && !experimentPath.test(pathname)) return experimentsPath;
     return pathname + search + hash;
   } catch {
-    return '/';
+    return experimentsPath;
   }
 }
 

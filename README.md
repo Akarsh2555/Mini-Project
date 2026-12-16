@@ -12,31 +12,19 @@ Virtual Labs build calculate readings and grades from the same closed-form engin
 
 ## Quick start
 
-### Docker Compose
+### Supabase
 
-Start Docker Desktop or Docker Engine with Compose v2, then run this command from the repository root.
+Use Node.js 20.12 or newer and a dedicated Supabase project. In **Connect**, copy the **Session pooler** URI on port 5432, or use the **Direct connection** if your network can reach it. Copy `.env.example` to `.env` and set `DATABASE_URL` with the database password URL-encoded. Keep the URI in the API environment. [Supabase database connections](https://supabase.com/docs/guides/database/connecting-to-postgres)
 
-```bash
-docker compose up --build --wait
-```
-
-Compose starts PostgreSQL, applies the current migrations, and waits for the app's readiness check. The lab is available on loopback port `5174`. PostgreSQL is available on loopback port `5432` with the local connection string `postgresql://lab:lab@127.0.0.1:5432/microwave_lab`. Set `LAB_HTTP_PORT` or `LAB_DB_PORT` in your environment or `.env` to use different host ports. `docker compose down` stops the services and retains saved runs in the named database volume. [Open the local lab](http://127.0.0.1:5174)
-
-Compose defaults to local development mode. For a production deployment, set `LAB_NODE_ENV=production`, supply a strong `SESSION_SECRET`, and initialize the database with a strong `POSTGRES_PASSWORD`. Serve the app over HTTPS for secure session cookies. Generate a session secret with `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`.
-
-### Local development and API
-
-Use Node.js 20.12 or newer and a reachable PostgreSQL database. Copy `.env.example` to `.env`, then set `DATABASE_URL` and `SESSION_SECRET`. For local PostgreSQL via Compose, this starts just the database and waits for readiness.
-
-```bash
-docker compose up --wait db
-```
+Fastify handles authentication and connects to PostgreSQL through Drizzle. Disable the Supabase Data API for this lab project. TLS verifies the server certificate. If Node needs the Supabase CA, download it from Database Settings and include its local path as a URL-encoded `sslrootcert` parameter. [Supabase Data API security](https://supabase.com/docs/guides/api/securing-your-api) · [Supabase PostgreSQL TLS](https://supabase.com/docs/guides/platform/ssl-enforcement)
 
 ```bash
 npm ci
 npm run db:migrate
 npm run dev
 ```
+
+For production, set `NODE_ENV=production` and a strong `SESSION_SECRET`, and serve the app over HTTPS.
 
 `npm run dev` starts the API on port `5174` and Vite on port `5173`. Vite proxies `/api` to the API port. Set `LAB_API_TARGET` to override the proxy target. Use `npm run dev:api` or `npm run dev:ui` to run either process individually. To serve compiled assets directly, run `npm run build:hosted` and `npm start`. [Open the Vite development lab](http://localhost:5173)
 
@@ -62,7 +50,7 @@ Legacy files have no account identity. Create an owner map with a `files` object
 
 ### Hosted React bench
 
-After sign-in, the catalogue lists five experiments. Each uses the WR‑90 bench layout, equipment palette, rotary controls and CRO, with guided measurements, a tolerance-checked worksheet, and CSV export. Hosted runs reopen at their own URL and persist in PostgreSQL. A reset archives the current run and opens a new one. Offline runs stay in memory until the page closes or reloads.
+Home previews all five experiments. Select **Register** to create a student account, or **Sign in** to reopen an existing account. The experiment catalogue is at `/experiments`. Each practical uses the WR‑90 bench layout, equipment palette, rotary controls and CRO, with guided measurements, a tolerance-checked worksheet, and CSV export. Hosted runs reopen at their own URL and persist in PostgreSQL. A reset archives the current run and opens a new one. Offline runs stay in memory until the page closes or reloads.
 
 | Practical | Student measurements |
 |---|---|
@@ -110,20 +98,14 @@ npx playwright install chromium
 npm run ci
 ```
 
-Use a new Compose project name for a clean release check. These alternate ports let the verification stack run alongside the development stack. The database account needs permission to create an isolated schema for the PostgreSQL suite. Playwright creates test accounts and runs in the database used by the app.
+Use a dedicated Supabase test project. Apply migrations and run the React app and API against that project. Set `LAB_TEST_DATABASE_URL` to that same connection string. The database role must be able to create schemas. Playwright creates test accounts and runs in the database used by the API.
 
-```powershell
-$env:LAB_HTTP_PORT = '5274'
-$env:LAB_DB_PORT = '5532'
-docker compose -p microwave-release-check up --build --wait
-$env:LAB_TEST_DATABASE_URL = 'postgresql://lab:lab@127.0.0.1:5532/microwave_lab'
-$env:LAB_E2E_BASE_URL = 'http://127.0.0.1:5274'
+```bash
 npm run test:postgres
 npm run test:e2e
-docker compose -p microwave-release-check down
 ```
 
-Adjust the URI for custom database credentials. The default `LAB_E2E_BASE_URL` is `http://127.0.0.1:5174`. Set `LAB_PLAYWRIGHT_CHANNEL=chrome` to use an installed Chrome for the hosted browser checks.
+Set `LAB_E2E_BASE_URL=http://localhost:5173` for Vite. The default is `http://127.0.0.1:5174` for the compiled app served by Fastify. Set `LAB_PLAYWRIGHT_CHANNEL=chrome` to use installed Chrome.
 
 | Command | What it runs |
 |---|---|

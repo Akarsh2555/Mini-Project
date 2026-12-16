@@ -1,8 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import slotted from '../../assets/slotted.webp';
 import { signIn, userKey } from './api';
-import { safeReturnTo } from './navigation';
+import { experimentsPath, safeReturnTo } from './navigation';
 import { messageFor } from './Shell';
 
 export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
@@ -34,12 +35,21 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
     mutation.mutate({ email, password, ...(registration && name ? { name } : {}) });
   }
 
-  const switchPath = (registration ? '/login' : '/register') +
-    (returnTo === '/' ? '' : `?${new URLSearchParams({ returnTo })}`);
+  const returnSearch = returnTo === experimentsPath ? '' : `?${new URLSearchParams({ returnTo })}`;
 
   return <main className="app-auth-page">
+    <div className="app-auth-layout">
+    <aside className="app-auth-intro" aria-labelledby={`${fieldId}-lab-title`}>
+      <p className="app-auth-intro-title" id={`${fieldId}-lab-title`}>Microwave Virtual Lab</p>
+      <p>Use your lab account to resume experiments and review your measurements.</p>
+      <img src={slotted} width="328" height="162" alt="Slotted-line measurement instrument" />
+    </aside>
     <section className="app-form-card">
-      <p className="app-form-brand">Microwave virtual lab</p>
+      <Link className="app-form-brand" to="/">← Home</Link>
+      <nav className="app-auth-tabs" aria-label="Account options">
+        <Link to={'/login' + returnSearch} aria-current={!registration ? 'page' : undefined}>Sign in</Link>
+        <Link to={'/register' + returnSearch} aria-current={registration ? 'page' : undefined}>Register</Link>
+      </nav>
       <h1 tabIndex={-1} ref={headingRef}>{registration ? 'Create your account' : 'Sign in'}</h1>
       <form onSubmit={submit} className="app-form">
         {registration && <label htmlFor={`${fieldId}-name`}><span>Name <small>(optional)</small></span>
@@ -60,9 +70,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
           {mutation.isPending ? (registration ? 'Creating account…' : 'Signing in…') : (registration ? 'Create account' : 'Sign in')}
         </button>
       </form>
-      <p className="app-account-switch">{registration ? 'Already registered?' : 'New to the lab?'}{' '}
-        <Link to={switchPath}>{registration ? 'Sign in' : 'Create an account'}</Link>
-      </p>
     </section>
+    </div>
   </main>;
 }

@@ -14,7 +14,7 @@ export function StandingWave({ readings, curve }: Pick<CutoffRunView, 'readings'
     <line x1={margin} y1={6} x2={margin} y2={height - margin} stroke="#7d8790" />
     <text x={width / 2} y={height - 4} textAnchor="middle" fill="#3b4754" fontSize="11">Carriage position (mm)</text>
     {readings.length ? <>
-      {curve.length > 0 && <polyline aria-label="Model curve" points={curve.map(({ x, v }) =>
+      {curve.length > 0 && <polyline points={curve.map(({ x, v }) =>
         `${plotX(x).toFixed(1)},${plotY(v / modelMax).toFixed(1)}`).join(' ')}
         fill="none" stroke="#0b5cad" strokeWidth="1.5" />}
       {readings.map(row => <circle key={row.t} cx={plotX(row.x_mm)} cy={plotY(row.reading_V / maxReading)} r="3.5" fill="#1b7f3b" />)}
@@ -35,7 +35,7 @@ export function CutoffObservations({ view, readOnly, onFrequency, onMinimum }: {
       <button type="button" data-action="record-frequency" disabled={readOnly || !view.allowed.recordFrequency} onClick={onFrequency}>Record frequency</button>
       <button type="button" data-action="record-minimum" disabled={readOnly || !view.allowed.recordMinimum} onClick={onMinimum}>Record minimum</button>
     </div>
-    <div className="table-scroll">
+    <div className="table-scroll" role="region" aria-label="Recorded observations" tabIndex={0}>
       <table data-role="observations">
         <thead><tr><th scope="col">Observation</th><th scope="col">Position (mm)</th><th scope="col">Reading</th><th scope="col">Dip (dB)</th><th scope="col">Time (s)</th></tr></thead>
         <tbody>
@@ -104,7 +104,7 @@ export function CutoffWorksheet({ submission, allowed, readOnly, pending, submit
       <div className={`verdict ${grade.grade}`} data-role="verdict" role="status">
         {grade.grade.toUpperCase()} · {grade.grade === 'gold' ? 'Within three standard deviations' : grade.grade === 'pass' ? 'Within the tolerance band' : 'Outside tolerance'}
       </div>
-      <div className="table-scroll checks"><table>
+      <div className="table-scroll checks" role="region" aria-label="Answer checks" tabIndex={0}><table>
         <thead><tr><th scope="col">Quantity</th><th scope="col">Submitted</th><th scope="col">Reference</th><th scope="col">Error</th><th scope="col">Tolerance</th><th scope="col">Status</th></tr></thead>
         <tbody>{grade.checks.map(check => <tr key={check.id}><td>{check.id}</td>
           <td>{formattedQuantity(check.id, check.user)}</td><td>{formattedQuantity(check.id, check.truth)}</td>

@@ -142,7 +142,7 @@ test('a student completes WR-90 with the keyboard and can reopen the saved repor
   expect(csv.match(/^frequency,/gm)).toHaveLength(1);
   expect(csv.match(/^minimum,/gm)).toHaveLength(2);
 
-  await activate(page, page.getByRole('link', { name: 'Run history' }));
+  await activate(page, page.getByRole('link', { name: 'Run history', exact: true }));
   await expect(page.getByRole('heading', { name: 'Run history' })).toBeVisible();
   const savedRun = page.getByRole('article').filter({ has: page.locator(`a[href="${runPath}"]`) });
   await expect(savedRun.getByRole('link', { name: 'View report' })).toHaveAttribute('href', reportPath);

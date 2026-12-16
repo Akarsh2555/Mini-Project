@@ -15,4 +15,4 @@
 
 ## Pending by request
 
-Windows reported zero free bytes on `C:` during live verification. Docker then stopped responding, the remaining PostgreSQL tests lost their connection, and the browser run had no completed result. No accessibility result is available. Docker work is paused by request. When it resumes, use the [release verification commands](../README.md#release-verification) to bring up a clean stack, run `npm run test:postgres` and `npm run test:e2e`, and record the results here.
+Windows reported zero free bytes on `C:` during live verification. Docker then stopped responding, the remaining PostgreSQL tests lost their connection, and the browser run had no completed result. No accessibility result is available. The project later switched its hosted setup to Supabase. Use a dedicated Supabase test database and the [release verification commands](../README.md#release-verification) to run the pending PostgreSQL and browser suites.

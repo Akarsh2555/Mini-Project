@@ -1,6 +1,6 @@
 import { MATCHED, ReflexKlystron, solveBench } from '@lab/core';
-import rawBench from '../../../../experiments/cutoff-frequency/config.json';
-import experiment from '../../../../experiments/klystron-tuning/config.json';
+import rawBench from '../../../../experiments/cutoff-frequency/config.json' with { type: 'json' };
+import experiment from '../../../../experiments/klystron-tuning/config.json' with { type: 'json' };
 import { channelConfig, buildModels, parseConfig, sessionFrequency_Hz } from '../factory';
 import { MeasurementChannel } from '../channel';
 import type { PracticalModel, PracticalReadings, PracticalRecord, PracticalValues } from '../practical';

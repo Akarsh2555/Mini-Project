@@ -1,6 +1,6 @@
 import { C0, SHORT, solveBench, type BenchControls, type Wavemeter } from '@lab/core';
-import rawBench from '../../../../experiments/cutoff-frequency/config.json';
-import procedure from '../../../../experiments/waveguide-measurement/config.json';
+import rawBench from '../../../../experiments/cutoff-frequency/config.json' with { type: 'json' };
+import procedure from '../../../../experiments/waveguide-measurement/config.json' with { type: 'json' };
 import { MeasurementChannel } from '../channel';
 import { buildModels, channelConfig, parseConfig, sessionFrequency_Hz, taskById } from '../factory';
 import type { PracticalControl, PracticalModel, PracticalRecord, PracticalValues } from '../practical';

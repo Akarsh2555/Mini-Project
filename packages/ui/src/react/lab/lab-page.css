@@ -1,4 +1,6 @@
-.react-lab { min-width: 0; }
+.react-lab { width: 100%; min-width: 0; }
+.react-lab .page { padding: clamp(10px, 1.5vw, 20px); }
+.react-lab .scope-dock { width: min(100%, 64rem); }
 .react-lab-toolbar {
   display: flex;
   flex-wrap: wrap;

@@ -5,6 +5,7 @@
   gap: 8px 18px;
   margin-bottom: 12px;
 }
+.cutoff-lab { --gold: #6b5100; }
 .cutoff-lab > h1 { margin-bottom: 8px; }
 
 .cutoff-answer-field { display: contents; }

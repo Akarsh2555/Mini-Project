@@ -11,9 +11,8 @@ inside a ph3-exp-template checkout.
 npm run typecheck      tsc strict, no emit. Must be clean.
 npm test               Vitest unit and component tests. Must be green.
 npm run mc             300 virtual students per scenario. Exits 1 if the recommended (equal-level) procedure passes < 99 %.
-npm run dev            Run the Vite UI and API together against PostgreSQL.
+npm run dev            Run the Vite UI and API together against Supabase PostgreSQL.
 npm run build:hosted   Vite React assets and the compiled API.
-docker compose up --build --wait
 npm run test:postgres  Live API and migration suite with LAB_TEST_DATABASE_URL.
 npm run test:e2e       Live functional and axe checks at 360 px and 1280 px.
 npm run test:axe       Axe-only subset of test:e2e.
@@ -23,7 +22,7 @@ npm run ci             typecheck + test + mc + build:offline + offline check
 ```
 
 Use Node 20.12 or newer. The template's Node 16 workflow wraps the committed HTML file.
-See the README for local Compose addresses, live test environment variables, and Chromium installation.
+See the README for Supabase connection settings, live test environment variables, and Chromium installation.
 
 ## 2. Layout and dependency direction
 

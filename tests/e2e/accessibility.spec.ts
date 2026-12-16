@@ -28,12 +28,13 @@ test('public, student and instructor pages have no serious or critical axe viola
 
   try {
     const guest = await publicContext.newPage();
+    await audit(guest, '/', 'Microwave Engineering Virtual Lab');
     await audit(guest, '/login', 'Sign in');
     await audit(guest, '/register', 'Create your account');
     await audit(guest, '/page-that-does-not-exist', 'Page not found');
     await signIn(studentContext.request, 'student');
     const student = await studentContext.newPage();
-    await audit(student, '/', 'Experiments');
+    await audit(student, '/experiments', 'Experiments');
     await audit(student, '/runs', 'Run history');
     await audit(student, '/experiments/cutoff-frequency', 'WR-90 cutoff frequency');
 

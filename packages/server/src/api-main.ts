@@ -5,6 +5,9 @@ import { z } from 'zod';
 import { createApiApp } from './v1/app';
 
 if (existsSync('.env')) process.loadEnvFile?.();
+if (!process.env['DATABASE_URL']?.trim()) {
+  throw new Error('Set DATABASE_URL in .env to your Supabase PostgreSQL Session pooler or Direct connection string.');
+}
 
 const origin = z.string().url().refine((value) => {
   const url = new URL(value);

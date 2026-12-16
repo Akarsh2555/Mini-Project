@@ -1,4 +1,4 @@
-import definitions from '../../../experiments/practical-benches.json';
+import definitions from '../../../experiments/practical-benches.json' with { type: 'json' };
 import type { PracticalId, PracticalValues } from './practical';
 
 export interface PracticalAnswer {

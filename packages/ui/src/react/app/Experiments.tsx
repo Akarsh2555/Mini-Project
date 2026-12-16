@@ -12,18 +12,25 @@ export function ExperimentCatalogue() {
       <h1 tabIndex={-1}>Experiments</h1>
       <p>Choose an experiment to open its bench and procedure.</p>
     </header>
-    <ul className="app-experiment-list">
-      {items.map(({ id, title, description, manualPages }) => <li key={id}>
-        <Link className="app-experiment-card" to={experimentPath(id)} data-experiment={id}>
-          <h2>{title}</h2>
-          <p>{description}</p>
-          {manualPages && <small>NV9004 manual, pages {manualPages}</small>}
-          <span className="app-experiment-link">Open experiment <span aria-hidden="true">→</span></span>
-        </Link>
-      </li>)}
-    </ul>
+    <ExperimentCards items={items} />
     {!items.length && <p role="status">No experiments are available.</p>}
   </main>;
+}
+
+export function ExperimentCards({ items, titleTag: Title = 'h2' }: {
+  items: readonly ExperimentSummary[];
+  titleTag?: 'h2' | 'h3';
+}) {
+  return <ul className="app-experiment-list">
+    {items.map(({ id, title, description, manualPages }) => <li key={id}>
+      <Link className="app-experiment-card" to={experimentPath(id)} data-experiment={id}>
+        <Title>{title}</Title>
+        <p>{description}</p>
+        {manualPages && <small>NV9004 manual, pages {manualPages}</small>}
+        <span className="app-experiment-link">Open experiment <span aria-hidden="true">→</span></span>
+      </Link>
+    </li>)}
+  </ul>;
 }
 
 export function ExperimentOverview() {
@@ -53,7 +60,7 @@ function OverviewContent({ experiment }: { experiment: ExperimentDetails }) {
   });
 
   return <main className="app-page app-overview">
-    <Link to="/" className="app-back-link"><span aria-hidden="true">←</span> All experiments</Link>
+    <Link to="/experiments" className="app-back-link"><span aria-hidden="true">←</span> All experiments</Link>
     <header className="app-page-heading">
       <h1 tabIndex={-1}>{experiment.title}</h1>
       <p>{experiment.description}</p>

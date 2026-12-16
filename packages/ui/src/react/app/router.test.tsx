@@ -67,6 +67,15 @@ afterEach(() => {
 });
 
 describe('React shell', () => {
+  it('opens the public homepage and sends an unauthenticated visitor to sign in from the catalogue link', async () => {
+    const { router } = mount('/', false);
+    expect(await screen.findByRole('heading', { name: 'Microwave Engineering Virtual Lab' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Register' }).getAttribute('href')).toBe('/register');
+    fireEvent.click(screen.getByRole('link', { name: 'Explore experiments' }));
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeTruthy();
+    expect(new URLSearchParams(router.state.location.search).get('returnTo')).toBe('/experiments');
+  });
+
   it('authenticates a protected deep link and returns to the original location', async () => {
     const target = benchPath + '?lesson=minima';
     const { router, fetcher } = mount(target, false);
@@ -87,7 +96,7 @@ describe('React shell', () => {
 
   it('keeps the original experiment when the user creates an account', async () => {
     const { router, fetcher } = mount(cataloguePath, false);
-    fireEvent.click(await screen.findByRole('link', { name: 'Create an account' }));
+    fireEvent.click(await screen.findByRole('link', { name: 'Register' }));
     expect(await screen.findByRole('heading', { name: 'Create your account' })).toBeTruthy();
     fireEvent.change(screen.getByLabelText(/Name/), { target: { value: 'Lab student' } });
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'student@example.test' } });
@@ -100,7 +109,7 @@ describe('React shell', () => {
   });
 
   it('lists experiments then opens a run with the selected profile and cohort', async () => {
-    const { router, fetcher } = mount('/', true);
+    const { router, fetcher } = mount('/experiments', true);
     fireEvent.click(await screen.findByRole('link', { name: new RegExp(experiment.title) }));
     expect((await screen.findByRole('link', { name: 'Resume latest run' })).getAttribute('href')).toBe(benchPath);
     fireEvent.change(screen.getByLabelText('Simulation profile'), { target: { value: 'ideal' } });
@@ -128,14 +137,14 @@ describe('React shell', () => {
   it('reports missing experiment routes and rejects unsafe return URLs', async () => {
     mount('/experiments/missing-experiment', true);
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeTruthy();
-    expect(safeReturnTo('//outside.example')).toBe('/');
-    expect(safeReturnTo('/\\outside.example')).toBe('/');
-    expect(safeReturnTo('/register')).toBe('/');
+    expect(safeReturnTo('//outside.example')).toBe('/experiments');
+    expect(safeReturnTo('/\\outside.example')).toBe('/experiments');
+    expect(safeReturnTo('/register')).toBe('/experiments');
     expect(safeReturnTo(benchPath + '?lesson=minima#readouts')).toBe(benchPath + '?lesson=minima#readouts');
   });
 
   it('signs out and removes session data from the shared query cache', async () => {
-    const { router, queryClient } = mount('/', true);
+    const { router, queryClient } = mount('/experiments', true);
     fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeTruthy();
     expect(router.state.location.pathname).toBe('/login');
